@@ -12,7 +12,6 @@ import salesforceImage from '../pages/imagebank/salesforce.jpeg';
 import slackImage from '../pages/imagebank/slack.jpeg';
 
 // Component imports
-import { Newsletter, ContactForm } from '../components';
 import TermsModal from '../components/TermsModal';
 import Chatbot from '../components/Chatbot';
 import {

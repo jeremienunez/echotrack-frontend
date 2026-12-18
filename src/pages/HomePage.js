@@ -5,7 +5,6 @@ import quickBooksImage from '../pages/imagebank/qb.jpeg';
 import salesforceImage from '../pages/imagebank/salesforce.jpeg';
 import slackImage from '../pages/imagebank/slack.jpeg';
 import FleetPerformanceChart from '../components/FleetPerformanceChart';
-import { Newsletter, ContactForm } from '../components';
 import { useNavigate } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import { motion } from 'framer-motion';
