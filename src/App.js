@@ -100,7 +100,7 @@ const NavLinks = styled.div`
 `;
 
 const NavLinkStyled = styled(Link)`
-  color: white;
+  color: #15803d; /* La barre est claire : du blanc y serait illisible */
   text-decoration: none;
   font-weight: 600;
   padding: 0.5rem 0.75rem;
