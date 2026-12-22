@@ -20,9 +20,14 @@ import {
 import { X } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { DeleteButton } from '../ui/DeleteButton';
 import { formatDuration, formatNumber, sortByMostRecent } from '../../utils/journeys';
 
-export const TripOverviewModal = ({ isOpen, onClose, trips }) => {
+// onDeleteTrip est facultatif : sans lui, la liste est en lecture seule.
+export const TripOverviewModal = ({ isOpen, onClose, trips, onDeleteTrip }) => {
+  const headers = ['Départ', 'Arrivée', 'Distance', 'Durée', 'Émissions', 'Date'];
+  if (onDeleteTrip) headers.push('Actions');
+
   // Fonction pour formater la date en français
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -60,7 +65,7 @@ export const TripOverviewModal = ({ isOpen, onClose, trips }) => {
             <Table>
               <TableHead>
                 <TableRow>
-                  {['Départ', 'Arrivée', 'Distance', 'Durée', 'Émissions', 'Date'].map((header) => (
+                  {headers.map((header) => (
                     <TableCell key={header} align="left" sx={{ fontWeight: 'bold' }}>
                       {header}
                     </TableCell>
@@ -76,6 +81,14 @@ export const TripOverviewModal = ({ isOpen, onClose, trips }) => {
                     <TableCell>{formatDuration(trip.duration)}</TableCell>
                     <TableCell>{formatNumber(trip.emissionsCo2)} kg CO₂</TableCell>
                     <TableCell>{formatDate(trip.startTime)}</TableCell>
+                    {onDeleteTrip && (
+                      <TableCell>
+                        <DeleteButton
+                          label={`le trajet ${trip.startLocation} – ${trip.endLocation}`}
+                          onDelete={() => onDeleteTrip(trip.id)}
+                        />
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
