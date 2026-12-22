@@ -1,6 +1,6 @@
 // Newsletter.js
 import React, { useState } from 'react';
-import { Send } from 'lucide-react';
+import { Mail, MessageSquare, Send, User } from 'lucide-react';
 
 const Newsletter = () => {
   const [email, setEmail] = useState('');

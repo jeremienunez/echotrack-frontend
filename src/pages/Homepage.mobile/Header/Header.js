@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { List, X, Leaf } from 'phosphor-react';
-import { AuthButtons } from '../';
-import { motion } from 'framer-motion';
+import { List, X, Leaf, FileText, ChartBar, Trophy, Envelope } from 'phosphor-react';
+import { AuthButtons } from '../../../components';
+import { AnimatePresence } from 'framer-motion';
 import MobileNav from '../MobileNav/MobileNav';
 import { useNavigate } from 'react-router-dom';
 
