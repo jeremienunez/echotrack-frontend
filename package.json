@@ -24,6 +24,7 @@
     "axios": "^1.20.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "date-fns": "^3.6.0",
     "formik": "^2.4.6",
     "framer-motion": "^11.13.1",
     "jspdf": "^4.2.1",
@@ -51,6 +52,7 @@
   "scripts": {
     "start": "vite",
     "build": "vite build",
+    "lint": "oxlint",
     "test": "vitest"
   },
   "browserslist": {
@@ -69,6 +71,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "autoprefixer": "^10.4.20",
     "jsdom": "^31.3.0",
+    "oxlint": "^1.99.0",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.16",
     "vite": "^8.4.4",
