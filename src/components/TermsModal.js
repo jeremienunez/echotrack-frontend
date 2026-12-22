@@ -1,9 +1,13 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useEscapeKey } from '../utils/useEscapeKey';
 import './TermsModal.css'; // Assurez-vous de créer et d'importer un fichier CSS pour le style
 
-const TermsModal = ({ isOpen, onClose }) => {
+const TermsModal = ({ isOpen, onClose, section = 'introduction' }) => {
   useEscapeKey(isOpen, onClose);
+
+  useEffect(() => {
+    if (isOpen) document.getElementById(`terms-${section}`)?.scrollIntoView();
+  }, [isOpen, section]);
 
   if (!isOpen) return null;
 
@@ -20,7 +24,7 @@ const TermsModal = ({ isOpen, onClose }) => {
         
         <div className="modal-body">
           <div className="terms-content">
-            <h3>1. Introduction</h3>
+            <h3 id="terms-introduction">1. Introduction</h3>
             <p>
               Bienvenue sur <strong>Ecotrack</strong>. Ces Conditions Générales d'Utilisation (ci-après "CGU") régissent l'accès et l'utilisation de la plateforme Ecotrack (ci-après "le Service") proposée par <strong>EcoSolutions SARL</strong>, dont le siège social est situé au <strong>123 Rue Verte, 75015 Paris, France</strong>.
             </p>
@@ -75,7 +79,7 @@ const TermsModal = ({ isOpen, onClose }) => {
               L'Utilisateur s'engage à utiliser le Service conformément aux lois en vigueur et aux présentes CGU. Il est responsable des contenus qu'il publie et des informations qu'il fournit.
             </p>
             
-            <h3>8. Protection des Données Personnelles</h3>
+            <h3 id="terms-donnees-personnelles">8. Protection des Données Personnelles</h3>
             <h4>8.1. Collecte des Données</h4>
             <p>
               Les données personnelles collectées lors de l'inscription et de l'utilisation du Service sont traitées conformément à la <a href="https://www.ecotrack.com/politique-de-confidentialite" target="_blank" rel="noopener noreferrer">Politique de Confidentialité</a>.

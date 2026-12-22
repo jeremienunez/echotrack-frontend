@@ -1,17 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Provider } from 'react-redux';
-import App from './App';
-import store from './store';
-
-const renderApp = (path = '/') => {
-  window.history.pushState({}, '', path);
-  return render(
-    <Provider store={store}>
-      <App />
-    </Provider>
-  );
-};
+import { renderApp } from './test/helpers';
 
 test('affiche la page d\'accueil avec ses accès au compte', () => {
   renderApp();
@@ -49,4 +38,54 @@ test('la fenêtre des conditions d\'utilisation se ferme avec la touche Échap',
 
   await userEvent.keyboard('{Escape}');
   expect(screen.queryByRole('dialog', { name: /conditions générales/i })).not.toBeInTheDocument();
+});
+
+test('le lien de confidentialité ouvre la partie données personnelles, sans quitter la page', async () => {
+  const scrolledTo = [];
+  const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function record() {
+    scrolledTo.push(this.id);
+  });
+  renderApp();
+
+  await userEvent.click(screen.getByRole('button', { name: /politique de confidentialité/i }));
+
+  expect(window.location.pathname).toBe('/');
+  expect(screen.getByRole('dialog', { name: /conditions générales/i })).toBeInTheDocument();
+  expect(scrolledTo).toEqual(['terms-donnees-personnelles']);
+  scrollIntoView.mockRestore();
+});
+
+test('« Demander une Démo » mène au formulaire de contact de l\'accueil', async () => {
+  const scrolledTo = [];
+  const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function record() {
+    scrolledTo.push(this.id);
+  });
+  renderApp();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Demander une Démo' }));
+
+  expect(window.location.pathname).toBe('/');
+  expect(scrolledTo).toEqual(['contact']);
+  scrollIntoView.mockRestore();
+});
+
+test('le formulaire de contact n\'annonce pas un envoi qui n\'a pas lieu', async () => {
+  renderApp();
+
+  await userEvent.type(screen.getByPlaceholderText('Votre nom'), 'Léa');
+  await userEvent.type(screen.getByPlaceholderText('Votre email'), 'lea@exemple.test');
+  await userEvent.type(screen.getByPlaceholderText('Votre message'), 'Bonjour');
+  await userEvent.click(screen.getByRole('button', { name: /envoyer le message/i }));
+
+  expect(await screen.findByText(/votre message n'a pas été transmis/i)).toBeInTheDocument();
+});
+
+test('une adresse inconnue affiche une page dédiée qui ramène à l\'accueil', async () => {
+  renderApp('/adresse-inconnue');
+
+  expect(screen.getByRole('heading', { name: 'Page introuvable' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('link', { name: /retour à l'accueil/i }));
+
+  expect(window.location.pathname).toBe('/');
+  expect(screen.getByRole('heading', { level: 1, name: /gestion intelligente/i })).toBeInTheDocument();
 });
