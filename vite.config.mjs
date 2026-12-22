@@ -35,6 +35,9 @@ function jsxInJsFiles() {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'REACT_APP_');
+  // PORT may come from the shell or from .env, as with react-scripts. 4000 is the origin the
+  // API accepts (CORS); 3000 is the API's own port.
+  const { PORT } = loadEnv(mode, process.cwd(), 'PORT');
   const define = {};
   for (const key of new Set([...READ_BY_CODE, ...Object.keys(env)])) {
     define[`process.env.${key}`] = env[key] === undefined ? 'undefined' : JSON.stringify(env[key]);
@@ -47,7 +50,7 @@ export default defineConfig(({ mode }) => {
     // Lets the dependency scanner of the dev server read JSX in .js files.
     optimizeDeps: { rolldownOptions: { moduleTypes: { '.js': 'jsx' } } },
     css: { postcss: { plugins: [tailwindcss(), autoprefixer()] } },
-    server: { port: Number(process.env.PORT) || 3000 },
+    server: { port: Number(PORT) || 4000 },
     build: {
       outDir: 'build',
       // Same folder name as Create React App, so hosting rules for /static/ still apply.
