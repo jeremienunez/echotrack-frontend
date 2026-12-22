@@ -4,7 +4,8 @@ import { createRoot } from 'react-dom/client'; // Import correct de createRoot
 import App from './App';
 import { Provider } from 'react-redux';
 import store from './store';
-import './styles/variables.css'; // Assurez-vous que ce chemin est correct
+import '@fontsource-variable/figtree';
+import './styles/variables.css';
 import 'react-toastify/dist/ReactToastify.css';
 
 const container = document.getElementById('root');

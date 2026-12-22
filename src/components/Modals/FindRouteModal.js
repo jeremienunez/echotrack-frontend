@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { ExternalLink, Leaf } from 'lucide-react';
-import { Input } from '../ui/input';
+import { fieldClass, Input } from '../ui/input';
 import { Button } from '../ui/Button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../ui/dialog';
 import { calculateEmissions, formatNumber, TRAVEL_MODES } from '../../utils/journeys';
@@ -33,7 +33,7 @@ export const FindRouteModal = ({ isOpen, onClose }) => {
     <Dialog open={isOpen} onClose={handleClose} labelledBy={TITLE_ID} className="max-w-3xl">
       <DialogContent className="max-h-[80vh] overflow-y-auto px-1">
         <DialogHeader>
-          <DialogTitle id={TITLE_ID} className="text-2xl font-bold">Trouver un Itinéraire</DialogTitle>
+          <DialogTitle id={TITLE_ID}>Trouver un itinéraire</DialogTitle>
           <DialogDescription>
             Saisissez votre départ et votre arrivée pour ouvrir l'itinéraire, puis la distance pour estimer les émissions de CO₂.
           </DialogDescription>
@@ -61,13 +61,13 @@ export const FindRouteModal = ({ isOpen, onClose }) => {
             />
           </div>
           <div>
-            <label htmlFor="route-mode" className="block text-sm font-medium mb-1">Mode de Transport</label>
+            <label htmlFor="route-mode" className="block text-sm font-medium mb-1">Mode de transport</label>
             <select
               id="route-mode"
               name="travelMode"
               value={form.travelMode}
               onChange={handleChange}
-              className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
+              className={fieldClass}
             >
               {TRAVEL_MODES.map(({ value, label }) => (
                 <option key={value} value={value}>{label}</option>
@@ -91,10 +91,10 @@ export const FindRouteModal = ({ isOpen, onClose }) => {
         {distance > 0 && (
           <div className="mt-6 p-4 bg-gray-50 rounded-lg">
             <div className="flex items-center gap-2">
-              <Leaf className="w-5 h-5 text-orange-600" />
+              <Leaf className="w-5 h-5 text-brand-700" />
               <span className="text-sm font-medium">Émissions estimées</span>
             </div>
-            <p className="mt-1 text-2xl font-bold">
+            <p className="mt-1 text-xl font-bold">
               {formatNumber(calculateEmissions(distance, form.travelMode))} kg CO₂
             </p>
           </div>
@@ -116,7 +116,7 @@ export const FindRouteModal = ({ isOpen, onClose }) => {
             href={getDirectionsLink(form)}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-green-700 hover:underline"
+            className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-brand-700 hover:underline"
           >
             <ExternalLink className="w-4 h-4" />
             Ouvrir l'itinéraire dans Google Maps

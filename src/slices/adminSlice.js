@@ -23,7 +23,24 @@ export const fetchUsers = createAsyncThunk(
   }
 );
 
+export const fetchStats = createAsyncThunk(
+  'admin/fetchStats',
+  async (_, thunkAPI) => {
+    const session = selectSession(thunkAPI.getState());
+    try {
+      const stats = await userService.fetchStats();
+      if (selectSession(thunkAPI.getState()) !== session) return thunkAPI.rejectWithValue(null);
+      return stats;
+    } catch (error) {
+      return thunkAPI.rejectWithValue(
+        getApiErrorMessage(error, 'Les chiffres de l\'entreprise n\'ont pas pu être chargés. Veuillez réessayer.')
+      );
+    }
+  }
+);
+
 const initialState = {
+  overview: { stats: null, loading: false, error: null },
   users: null, // null tant que l'API n'a pas répondu
   total: 0,
   page: 1,
@@ -53,12 +70,24 @@ const adminSlice = createSlice({
         state.loading = false;
         state.error = action.payload;
       })
+      .addCase(fetchStats.pending, (state) => {
+        state.overview.loading = true;
+        state.overview.error = null;
+      })
+      .addCase(fetchStats.fulfilled, (state, action) => {
+        state.overview = { stats: action.payload, loading: false, error: null };
+      })
+      .addCase(fetchStats.rejected, (state, action) => {
+        state.overview.loading = false;
+        state.overview.error = action.payload;
+      })
       // Les données d'un administrateur ne doivent pas rester pour l'utilisateur suivant.
       .addCase(logout, () => initialState)
       .addCase(sessionExpired, () => initialState);
   },
 });
 
+export const selectAdminStats = (state) => state.admin.overview;
 export const selectAdminUsers = (state) => state.admin;
 
 export default adminSlice.reducer;

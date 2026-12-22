@@ -1,650 +1,197 @@
 import React, { useState } from 'react';
-import backgroundImage from './imagebank/AdobeStock_876092380.jpeg';
-import powerBiImage from '../pages/imagebank/powerbi.jpeg';
-import quickBooksImage from '../pages/imagebank/qb.jpeg';
-import salesforceImage from '../pages/imagebank/salesforce.jpeg';
-import slackImage from '../pages/imagebank/slack.jpeg';
-import FleetPerformanceChart from '../components/FleetPerformanceChart';
-import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
+import Brand from '../components/Brand';
+import EmissionsCalculator from '../components/EmissionsCalculator';
+import OptionalChatbot from '../components/OptionalChatbot';
 import TermsModal from '../components/TermsModal';
-import { handleContactSubmit, handleNewsletterSubmit } from '../utils/unavailableForms';
-import Chatbot from '../components/Chatbot';
+import { buttonClass } from '../components/ui/Button';
+import userDashboard from '../assets/captures/tableau-utilisateur.webp';
+import userDashboardMobile from '../assets/captures/tableau-utilisateur-mobile.webp';
+import companyDashboard from '../assets/captures/tableau-entreprise.webp';
 
-import { 
-  Car, 
-  Award, 
-  BarChart, 
-  Leaf, 
-  MenuIcon, 
-  X, 
-  Mail,
-  MessageSquare,
-  Check,
-  Send, 
-  Twitter,    
-  Linkedin,   
-  Facebook,   
-  Instagram   
-} from 'lucide-react';
-
-import {
-  Layout,
-  Section,
-  StatsDashboard,
-  Navigation,
-  MetricCard,
-  AuthButtons
-} from '../components';
-import DashboardUtilisateur from '../components/DashboardUtilisateur';
-import DashboardEntreprise from '../components/DashboardEntreprise';
-
-const CURRENT_YEAR = new Date().getFullYear();
-
-const containerVariant = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.2
-    }
-  }
-};
-
-const INTEGRATION_PARTNERS = [
+const STEPS = [
   {
-    id: 1,
-    name: "Power BI",
-    imagePath: powerBiImage
+    title: 'Saisissez le trajet',
+    text: 'Départ, arrivée, distance, durée et mode de transport.',
   },
   {
-    id: 2,
-    name: "QuickBooks",
-    imagePath: quickBooksImage
+    title: 'Lisez son CO₂',
+    text: 'L\'estimation s\'affiche avant même d\'enregistrer.',
   },
   {
-    id: 3,
-    name: "Salesforce",
-    imagePath: salesforceImage
+    title: 'Suivez les mois',
+    text: 'Chaque trajet alimente vos totaux et le graphique des six derniers mois.',
   },
-  {
-    id: 4,
-    name: "Slack",
-    imagePath: slackImage
-  }
 ];
 
-const itemVariant = {
-  hidden: { opacity: 0, y: 20 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      duration: 0.5
-    }
-  }
-};
+const Header = () => (
+  <header className="sticky top-0 z-40 border-b border-gray-200 bg-white">
+    <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <Brand />
+      <nav aria-label="Navigation principale" className="flex items-center gap-1 text-sm font-medium sm:gap-6">
+        <a href="#tableaux-de-bord" className="hidden text-gray-600 hover:text-gray-900 md:block">Tableaux de bord</a>
+        <a href="#calcul" className="hidden text-gray-600 hover:text-gray-900 md:block">Calcul du CO₂</a>
+        <Link to="/connexion" className={buttonClass('secondary', 'py-2')}>Connexion</Link>
+      </nav>
+    </div>
+  </header>
+);
 
-const fadeIn = {
-  initial: { opacity: 0 },
-  whileInView: { opacity: 1 },
-  viewport: { once: true },
-  transition: { duration: 0.6 }
-};
+const Hero = () => (
+  <section className="overflow-hidden bg-brand-50">
+    <div className="mx-auto max-w-6xl px-4 pt-14 sm:px-6 sm:pt-20">
+      <h1 className="max-w-3xl text-4xl font-bold leading-[1.08] tracking-tight sm:text-6xl">
+        Suivez les trajets de votre flotte et leur CO₂
+      </h1>
+      <p className="mt-5 max-w-xl text-lg text-gray-700">
+        Chacun enregistre ses déplacements. EchoTrack estime les émissions et montre comment elles évoluent.
+      </p>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <Link to="/inscription" className={buttonClass('default', 'px-6 py-3 text-base')}>Créer un compte</Link>
+        <a href="#calcul" className={buttonClass('secondary', 'px-6 py-3 text-base')}>Essayer le calcul</a>
+      </div>
+      <img
+        src={userDashboard}
+        width="1280"
+        height="748"
+        alt="Tableau de bord utilisateur : chiffres du mois, émissions par mois, derniers trajets et véhicules"
+        className="mt-12 aspect-[1280/748] h-auto w-full rounded-t-2xl object-cover object-top border border-b-0 border-gray-200 shadow-xl sm:mt-16"
+      />
+    </div>
+  </section>
+);
 
-const slideUp = {
-  initial: { opacity: 0, y: 50 },
-  whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true },
-  transition: { duration: 0.6 }
-};
+const Steps = () => (
+  <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+    <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Du trajet au bilan, en trois étapes</h2>
+    <ol className="mt-10 grid gap-8 md:grid-cols-3 md:gap-10">
+      {STEPS.map(({ title, text }, index) => (
+        <li key={title} className="border-t-2 border-brand-700 pt-5">
+          <h3 className="text-lg font-semibold">
+            <span className="mr-2 text-brand-700">{index + 1}</span>
+            {title}
+          </h3>
+          <p className="mt-2 text-gray-600">{text}</p>
+        </li>
+      ))}
+    </ol>
+  </section>
+);
 
-const NAV_ITEMS = [
-  { id: 'accueil', label: 'Accueil' },
-  { id: 'fonctionnalites', label: 'Fonctionnalités' },
-  { id: 'statistiques', label: 'Statistiques' },
-  { id: 'integrations', label: 'Intégrations' },
-  { id: 'contact', label: 'Contact' }
-];
+const Dashboards = () => (
+  <section id="tableaux-de-bord" className="scroll-mt-16 border-t border-gray-200 bg-gray-50">
+    <div className="mx-auto max-w-6xl space-y-20 px-4 py-16 sm:px-6 sm:py-24">
+      <div className="grid items-center gap-10 lg:grid-cols-5 lg:gap-14">
+        <div className="lg:col-span-2">
+          <h2 className="text-3xl font-bold tracking-tight">Toute l'entreprise sur un écran</h2>
+          <p className="mt-4 text-gray-600">
+            L'administrateur voit les comptes, les véhicules, les kilomètres et les émissions de tout le monde.
+            Le classement montre où agir en premier.
+          </p>
+        </div>
+        <img
+          src={companyDashboard}
+          width="1280"
+          height="848"
+          loading="lazy"
+          alt="Tableau de bord entreprise : totaux, émissions par mois et utilisateurs qui émettent le plus"
+          className="h-auto w-full rounded-2xl border border-gray-200 shadow-lg lg:col-span-3"
+        />
+      </div>
+
+      <div className="grid items-center gap-10 lg:grid-cols-5 lg:gap-14">
+        <div className="order-first lg:order-last lg:col-span-2">
+          <h2 className="text-3xl font-bold tracking-tight">Un trajet noté depuis le téléphone</h2>
+          <p className="mt-4 text-gray-600">
+            Le tableau de bord s'adapte au mobile : ajoutez un trajet en arrivant, gérez vos véhicules,
+            ouvrez un itinéraire dans Google Maps.
+          </p>
+        </div>
+        <div className="flex justify-center rounded-2xl bg-brand-100 px-6 pt-10 lg:col-span-3">
+          <img
+            src={userDashboardMobile}
+            width="390"
+            height="640"
+            loading="lazy"
+            alt="Tableau de bord utilisateur sur un téléphone"
+            className="h-auto w-full max-w-[280px] rounded-t-3xl border-4 border-b-0 border-gray-900"
+          />
+        </div>
+      </div>
+
+      <p className="text-sm text-gray-500">Captures de l'application, avec des données de démonstration.</p>
+    </div>
+  </section>
+);
+
+const Calculation = () => (
+  <section id="calcul" className="scroll-mt-16 bg-brand-900 text-white">
+    <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-2 lg:gap-16">
+      <div>
+        <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Un calcul que vous pouvez refaire</h2>
+        <p className="mt-4 text-lg text-brand-100">
+          La distance, multipliée par un facteur fixe selon le mode de transport. Déplacez le curseur pour comparer.
+        </p>
+        <p className="mt-4 text-brand-200">
+          Par exemple, la voiture compte pour 0,185 kg de CO₂ par kilomètre. Ce sont des estimations,
+          pas des mesures.
+        </p>
+      </div>
+      <EmissionsCalculator />
+    </div>
+  </section>
+);
+
+const FinalCall = () => (
+  <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+    <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+      <h2 className="max-w-xl text-3xl font-bold tracking-tight sm:text-4xl">Commencez par votre prochain trajet</h2>
+      <Link to="/inscription" className={buttonClass('default', 'px-6 py-3 text-base')}>S'inscrire</Link>
+    </div>
+  </section>
+);
+
+const Footer = ({ onOpenTerms }) => (
+  <footer className="border-t border-gray-200">
+    <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-8 text-sm sm:px-6 md:flex-row md:items-center md:justify-between">
+      <Brand />
+      <div className="flex flex-wrap gap-x-6 gap-y-3 text-gray-600">
+        <button type="button" className="hover:text-gray-900 hover:underline" onClick={() => onOpenTerms('introduction')}>
+          Conditions d'utilisation
+        </button>
+        <button
+          type="button"
+          className="hover:text-gray-900 hover:underline"
+          onClick={() => onOpenTerms('donnees-personnelles')}
+        >
+          Politique de confidentialité
+        </button>
+      </div>
+    </div>
+  </footer>
+);
 
 const HomePage = () => {
-  
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isDashboardUser, setIsDashboardUser] = useState(true);
-  const navigate = useNavigate();
-  
-  const handleConnexion = () => navigate('/connexion');
-  const handleInscription = () => navigate('/inscription');
-  const handleContact = () => scrollToSection('contact');
   const [termsSection, setTermsSection] = useState(null);
 
-  const scrollToSection = (id) => {
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-      setIsMenuOpen(false);
-    }
-  };
-
-  const toggleDashboard = () => {
-    setIsDashboardUser(!isDashboardUser);
-  };
-
   return (
-    <Layout>
-      <StatsDashboard fleetCount={247} co2Reduction={2450} />
-
-      <header className="fixed w-full top-0 left-0 z-50 bg-white backdrop-blur-sm bg-opacity-80 border-b border-gray-200">
-        <div className="container mx-auto px-4 relative">
-          <div className="flex items-center justify-between py-4">
-            <div className="flex items-center gap-2">
-              <Leaf className="w-8 h-8 text-green-600" />
-              <span className="text-2xl font-bold">EchoTrack</span>
-            </div>
-
-            <Navigation 
-              items={NAV_ITEMS} 
-              onItemClick={scrollToSection} 
-            />
-
-            <AuthButtons 
-              onLogin={handleConnexion}
-              onStarted={handleInscription}
-            />
-      
-            <button 
-              className="md:hidden p-2"
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-              aria-label={isMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
-              aria-expanded={isMenuOpen}
-            >
-              {isMenuOpen ? (
-                <X className="w-6 h-6 text-gray-900" />
-              ) : (
-                <MenuIcon className="w-6 h-6 text-gray-900" />
-              )}
-            </button>
-          </div>
-
-          {isMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: -10}}
-              animate={{ opacity: 1, y: 0 }}
-              className="md:hidden absolute top-full left-0 w-full bg-white border-b border-gray-200 py-4"
-            >
-              <nav className="flex flex-col space-y-4 px-4">
-                {NAV_ITEMS.map(({ id, label }) => (
-                  <button 
-                    key={id}
-                    onClick={() => scrollToSection(id)}
-                    className="text-left text-gray-900 hover:text-green-600 font-medium transition-colors"
-                  >
-                    {label}
-                  </button>
-                ))}
-                <button 
-                  onClick={handleConnexion}
-                  className="text-left text-green-600 font-medium hover:text-green-700 transition-colors"
-                >
-                  Connexion
-                </button>
-                <button 
-                  onClick={handleInscription}
-                  className="w-full px-4 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors"
-                >
-                  Commencer
-                </button>
-              </nav>
-            </motion.div>
-          )}
-        </div>
-      </header>
-
-      <main className="pt-24">
-        <Section 
-          id="accueil" 
-          className="bg-white border-b min-h-[80vh] flex items-center relative overflow-hidden"
-        >
-          <div 
-            className="absolute inset-0 z-0"
-            style={{
-              backgroundImage: `url(${backgroundImage})`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-              backgroundRepeat: 'no-repeat',
-              filter: 'brightness(0.7)',
-            }}
-          />
-
-          <div className="absolute inset-0 bg-black bg-opacity-40 z-10" />
-
-          <motion.div 
-            className="max-w-3xl mx-auto text-center relative z-20"
-            variants={containerVariant}
-            initial="hidden"
-            animate="visible"
-          >
-            <motion.h1 
-              className="text-5xl md:text-6xl font-bold text-white mb-6"
-              variants={itemVariant}
-            >
-              Gestion Intelligente de Flotte & Impact Environnemental
-            </motion.h1>
-            <motion.p 
-              className="text-xl md:text-2xl text-gray-100 mb-8"
-              variants={itemVariant}
-            >
-              Solution complète pour optimiser votre flotte et réduire votre empreinte carbone
-            </motion.p>
-            <motion.div 
-              className="flex flex-col sm:flex-row justify-center gap-4"
-              variants={itemVariant}
-            >
-              <button 
-                onClick={handleInscription}
-                className="px-8 py-4 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors transform hover:scale-105"
-              >
-                Démarrer Gratuitement
-              </button>
-              <button 
-                onClick={handleContact}
-                className="px-8 py-4 border-2 border-white text-white font-medium rounded-lg hover:bg-white hover:text-green-600 transition-colors transform hover:scale-105"
-              >
-                Demander une Démo
-              </button>
-            </motion.div>
-          </motion.div>
-        </Section>
-
-        {/*
-          Ajout de la classe "conteneur-fonctionnalites" ici
-          pour pouvoir cibler le CSS plus facilement.
-        */}
-        <Section id="fonctionnalites" className="bg-white py-36 conteneur-fonctionnalites">
-          <motion.div
-            className="max-w-screen-3xl mx-auto px-4 sm:px-6 lg:px-12"
-            variants={containerVariant}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true }}
-          >
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
-              <motion.div 
-                variants={fadeIn} 
-                className="bg-white rounded-2xl p-6 lg:p-8 xl:p-10 shadow-md elementInterne"
-              >
-                <h3 className="text-2xl font-bold mb-6 text-gray-900">
-                  Tableau de Bord Intelligent
-                </h3>
-                
-                <p className="text-lg text-gray-700 leading-relaxed mb-8">
-                  Visualisez en temps réel les performances de votre flotte avec des métriques essentielles et des analyses prédictives avancées.
-                </p>
-                
-                <ul className="space-y-4">
-                  {[
-                    {
-                      text: "Suivi en temps réel des émissions CO₂",
-                      detail: "Monitoring précis et alertes instantanées",
-                      icon: "🌱"
-                    },
-                    {
-                      text: "Analyses comparatives de performance",
-                      detail: "Benchmarks et tendances détaillées",
-                      icon: "📊"
-                    },
-                    {
-                      text: "Alertes intelligentes",
-                      detail: "Notifications personnalisées et proactives",
-                      icon: "🔔"
-                    }
-                  ].map((item, index) => (
-                    <motion.li
-                      key={index}
-                      className="flex items-start gap-3 bg-gray-50 p-4 rounded-xl"
-                      variants={slideUp}
-                    >
-                      <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
-                        <span className="text-xl">{item.icon}</span>
-                      </div>
-                      <div>
-                        <p className="font-medium text-gray-900">{item.text}</p>
-                        <p className="text-sm text-gray-600 mt-1">{item.detail}</p>
-                      </div>
-                    </motion.li>
-                  ))}
-                </ul>
-              </motion.div>
-              
-              {/*
-                Conteneur du dashboard : ici, on remplace la hauteur dynamique en vh
-                par une max-height et un overflow auto pour éviter l'étirement.
-              */}
-              <motion.div 
-                variants={fadeIn} 
-                className="
-                  lg:col-span-3
-                  rounded-3xl 
-                  shadow-lg 
-                  p-4
-                  flex flex-col items-center
-                  elementInterne
-                "
-              >
-                <div className="flex justify-between items-center mb-4 w-full">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
-                      <Leaf className="w-5 h-5 text-green-600" />
-                    </div>
-                    <h4 className="font-semibold text-lg">Nos Fonctionnalités.</h4>
-                  </div>
-                  <button
-                    onClick={toggleDashboard}
-                    className="px-4 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-all duration-300"
-                  >
-                    {isDashboardUser ? 'Vue Utilisateur' : 'Vue Entreprise'}
-                  </button>
-                </div>
-                
-                {/* 
-                  Ici, au lieu de height: calc(100vh - 200px), on met une hauteur max 
-                  et un overflow auto pour éviter l'allongement lorsqu'on dézoome.
-                */}
-                <div 
-                  className="bg-gray-100 rounded-2xl shadow-inner w-full overflow-auto"
-                  style={{ 
-                    maxHeight: '800px', 
-                    display: 'flex', 
-                    flexDirection: 'column', 
-                    margin: '0 auto'
-                  }}
-                >
-                  <div 
-                    className="bg-white rounded-xl shadow-md flex-1 p-4 overflow-hidden"
-                    style={{ width: '100%', height: '100%' }}
-                  >
-                    {isDashboardUser ? <DashboardUtilisateur /> : <DashboardEntreprise />}
-                  </div>
-                </div>
-              </motion.div>
-            </div>
-          </motion.div>
-        </Section>
-
-        <Section id="integrations" className="bg-gray-50 py-42">
-          <motion.div 
-            className="max-w-8xl mx-auto"
-            variants={containerVariant}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-100px" }}
-          >
-            <div className="text-center mb-16">
-              <motion.h2 
-                className="text-4xl md:text-5xl font-bold text-gray-900 mb-6"
-                variants={itemVariant}
-              >
-                Intégrations & Connectivité
-              </motion.h2>
-              <motion.p 
-                className="text-xl text-gray-600 max-w-2xl mx-auto"
-                variants={itemVariant}
-              >
-                Une solution qui s'intègre parfaitement à votre écosystème existant
-              </motion.p>
-            </div>
-
-            <motion.div 
-              className="grid grid-cols-2 md:grid-cols-4 gap-8 max-w-6xl mx-auto"
-              variants={containerVariant}
-            >
-              {INTEGRATION_PARTNERS.map((partner) => (
-                <motion.div
-                  key={partner.id}
-                  className="group bg-white p-6 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300"
-                  variants={itemVariant}
-                  whileHover={{ scale: 1.05, y: -5 }}
-                >
-                  <div className="relative w-full h-40 flex items-center justify-center">
-                    <img
-                      src={partner.imagePath}
-                      alt={`${partner.name} Integration`}
-                      className="w-32 h-32 object-contain object-center transition-transform duration-300 group-hover:scale-110"
-                      loading="lazy"
-                      onError={(e) => {
-                        e.target.src = "/api/placeholder/200/100";
-                      }}
-                    />
-                  </div>
-                  <div className="mt-4 text-center">
-                    <h3 className="font-semibold text-gray-900">{partner.name}</h3>
-                    <p className="mt-2 text-sm text-gray-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                      {partner.category || 'Intégration complète'}
-                    </p>
-                  </div>
-                </motion.div>
-              ))}
-            </motion.div>
-          </motion.div>
-        </Section>
-
-        <Section id="statistiques" className="py-24 bg-white">
-          <div className="max-w-7xl mx-auto">
-            <motion.div 
-              className="grid lg:grid-cols-3 gap-8"
-              variants={containerVariant}
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true }}
-            >
-              <motion.div variants={itemVariant} className="col-span-1">
-                <MetricCard icon={Car} title="Performance Flotte" className="h-full">
-                  <div className="h-64 flex items-center justify-center bg-gray-50 rounded-xl p-4">
-                    <FleetPerformanceChart />
-                  </div>
-                  <div className="mt-4 text-sm text-gray-600">
-                    Mise à jour en temps réel
-                  </div>
-                </MetricCard>
-              </motion.div>
-
-              <motion.div variants={itemVariant} className="col-span-1">
-                <MetricCard icon={BarChart} title="Réduction Émissions" className="h-full">
-                  <div className="space-y-6 p-4">
-                    <div className="flex justify-between items-center">
-                      <span className="text-gray-600 font-medium">Objectif annuel</span>
-                      <span className="text-xl font-bold text-green-600">-30%</span>
-                    </div>
-                    <div className="relative pt-2">
-                      <div className="w-full bg-gray-100 rounded-full h-3">
-                        <motion.div 
-                          className="bg-green-600 h-3 rounded-full"
-                          initial={{ width: 0 }}
-                          whileInView={{ width: '65%' }}
-                          transition={{ duration: 1, ease: "easeOut" }}
-                        />
-                      </div>
-                      <div className="absolute -right-2 top-0 transform -translate-y-full">
-                        <span className="bg-green-600 text-white text-xs px-2 py-1 rounded">65%</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-600">Progression</span>
-                      <span className="font-medium text-green-600">65% de l'objectif atteint</span>
-                    </div>
-                  </div>
-                </MetricCard>
-              </motion.div>
-
-              <motion.div variants={itemVariant} className="col-span-1">
-                <MetricCard icon={Award} title="Certifications" className="h-full">
-                  <div className="space-y-4 p-4">
-                    {[
-                      { name: "ISO 14001", status: "Vérifié", date: "2024" },
-                      { name: "Green Fleet", status: "Certifié", date: "2024" },
-                      { name: "ECO2 Standard", status: "Premium", date: "2024" }
-                    ].map((cert) => (
-                      <div 
-                        key={cert.name}
-                        className="group flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 transition-colors"
-                      >
-                        <div className="flex flex-col">
-                          <span className="font-medium text-gray-900">{cert.name}</span>
-                          <span className="text-sm text-gray-500">{cert.date}</span>
-                        </div>
-                        <span className="flex items-center gap-2 text-green-600">
-                          <Check className="w-5 h-5" />
-                          <span className="font-medium">{cert.status}</span>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </MetricCard>
-              </motion.div>
-            </motion.div>
-          </div>
-        </Section>
-
-        <Section id="contact" className="bg-white py-24">
-          <div className="max-w-2xl mx-auto">
-            <div className="text-center mb-12">
-              <h2 className="text-4xl font-bold text-gray-900 mb-4">Contactez-nous</h2>
-              <p className="text-xl text-gray-600">Nous sommes là pour répondre à vos questions</p>
-            </div>
-
-            <form onSubmit={handleContactSubmit} className="space-y-6">
-              <div className="relative">
-                <Mail className="w-5 h-5 absolute left-3 top-3.5 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Votre nom"
-                  className="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                  required
-                />
-              </div>
-
-              <div className="relative">
-                <Mail className="w-5 h-5 absolute left-3 top-3.5 text-gray-400" />
-                <input
-                  type="email"
-                  placeholder="Votre email"
-                  className="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                  required
-                />
-              </div>
-
-              <div className="relative">
-                <MessageSquare className="w-5 h-5 absolute left-3 top-3.5 text-gray-400" />
-                <textarea
-                  placeholder="Votre message"
-                  rows="5"
-                  className="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                  required
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center gap-2"
-              >
-                <Send className="w-4 h-4" />
-                Envoyer le message
-              </button>
-            </form>
-          </div>
-        </Section>
-
-        <Section className="bg-gray-50 py-24">
-          <div className="max-w-xl mx-auto text-center">
-            <h3 className="text-2xl font-bold text-gray-900 mb-4">Restez Informé</h3>
-            <p className="text-gray-600 mb-6">Abonnez-vous à notre newsletter pour recevoir nos dernières actualités</p>
-            
-            <form onSubmit={handleNewsletterSubmit} className="flex gap-3">
-              <input
-                type="email"
-                placeholder="Votre adresse email"
-                className="flex-1 px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                required
-              />
-              <button
-                type="submit"
-                className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2"
-              >
-                <Send className="w-4 h-4" />
-                S'abonner
-              </button>
-            </form>
-          </div>
-        </Section>
+    <>
+      <Header />
+      <main>
+        <Hero />
+        <Steps />
+        <Dashboards />
+        <Calculation />
+        <FinalCall />
       </main>
-
-      <footer className="py-8 bg-gray-900">
-        <div className="container mx-auto px-4 text-center text-gray-300">
-          <p>&copy; {CURRENT_YEAR} EchoTrack. Tous droits réservés.</p>
-          
-          <div className="flex justify-center space-x-6 my-6">
-            <a 
-              href="https://twitter.com/echotrack" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="text-gray-400 hover:text-white transition-colors duration-300"
-            >
-              <Twitter className="w-6 h-6" />
-              <span className="sr-only">Twitter</span>
-            </a>
-            <a 
-              href="https://linkedin.com/company/echotrack" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="text-gray-400 hover:text-white transition-colors duration-300"
-            >
-              <Linkedin className="w-6 h-6" />
-              <span className="sr-only">LinkedIn</span>
-            </a>
-            <a 
-              href="https://facebook.com/echotrack" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="text-gray-400 hover:text-white transition-colors duration-300"
-            >
-              <Facebook className="w-6 h-6" />
-              <span className="sr-only">Facebook</span>
-            </a>
-            <a 
-              href="https://instagram.com/echotrack" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="text-gray-400 hover:text-white transition-colors duration-300"
-            >
-              <Instagram className="w-6 h-6" />
-              <span className="sr-only">Instagram</span>
-            </a>
-          </div>
-
-          <div className="flex justify-center space-x-4">
-            <button 
-              onClick={() => setTermsSection('donnees-personnelles')}
-              className="hover:text-white transition-colors"
-            >
-              Politique de Confidentialité
-            </button>
-            <span>|</span>
-            <button
-              onClick={() => setTermsSection('introduction')}
-              className="hover:text-white transition-colors"
-            >
-              Conditions d'Utilisation
-            </button>
-          </div>
-        </div>
-      </footer>
-      <TermsModal 
+      <Footer onOpenTerms={setTermsSection} />
+      <TermsModal
         isOpen={termsSection !== null}
-        section={termsSection}
         onClose={() => setTermsSection(null)}
+        section={termsSection ?? undefined}
       />
-      <Chatbot />
-    </Layout>
+      <OptionalChatbot />
+    </>
   );
 };
 

@@ -19,7 +19,7 @@ const logIn = async (email = 'lea@exemple.test') => {
   await userEvent.click(screen.getByRole('button', { name: 'Continuer' }));
 };
 
-// La barre de navigation apparaît avant la fin du changement de page : on attend l'adresse.
+// Le tableau de bord apparaît avant la fin du changement de page : on attend l'adresse.
 const arriveOn = (path) => waitFor(() => expect(window.location.pathname).toBe(path));
 
 const signUp = async ({ confirm = PASSWORD } = {}) => {
@@ -31,6 +31,14 @@ const signUp = async ({ confirm = PASSWORD } = {}) => {
 };
 
 const PROFILE = reply(200, { id: 'user-1', username: 'lea', email: 'lea@exemple.test', vehicles: [], journeys: [] });
+
+const EMPTY_STATS = reply(200, {
+  users: { total: 1, active: 1 },
+  vehicles: 0,
+  journeys: { total: 0, distance: 0, emissionsCo2: 0 },
+  monthly: [],
+  topUsers: [],
+});
 
 beforeEach(() => {
   store.dispatch(logout());
@@ -108,7 +116,7 @@ describe('connexion', () => {
     await logIn();
 
     await arriveOn('/dashboard-utilisateur');
-    expect(screen.getByRole('link', { name: 'Dashboard Utilisateur' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Bonjour lea' })).toBeInTheDocument();
     expect(calls[0].body).toEqual({ email: 'lea@exemple.test', password: PASSWORD });
   });
 
@@ -116,13 +124,14 @@ describe('connexion', () => {
     installFakeApi({
       'POST /auth/login': loginReply({ role: 'ADMIN' }),
       'GET /admin/users': reply(200, { users: [], total: 0, page: 1, totalPages: 0 }),
+      'GET /admin/stats': EMPTY_STATS,
     });
     renderApp('/connexion');
 
     await logIn();
 
     await arriveOn('/dashboard-entreprise');
-    expect(screen.getByRole('link', { name: 'Dashboard Entreprise' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Tableau de bord entreprise' })).toBeInTheDocument();
   });
 
   test('affiche le refus de l\'API quand les identifiants sont faux', async () => {
@@ -192,6 +201,7 @@ describe('session', () => {
     await logIn();
     await arriveOn('/dashboard-utilisateur');
 
+    await userEvent.click(screen.getByRole('button', { name: 'Mon compte' }));
     await userEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
 
     await arriveOn('/connexion');

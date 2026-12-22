@@ -4,9 +4,34 @@ Interface web d'EchoTrack, une application de suivi des trajets et de leurs émi
 
 L'API est dans un dépôt séparé : [echo-track-backend](https://github.com/jeremienunez/echo-track-backend).
 
+![Page d'accueil d'EchoTrack](src/assets/captures/accueil.webp)
+
+## Captures d'écran
+
+Prises sur l'application lancée avec sa vraie API, remplie de données de démonstration.
+
+### Tableau de bord utilisateur
+
+![Tableau de bord utilisateur : chiffres du mois, émissions par mois, véhicules et derniers trajets](src/assets/captures/tableau-utilisateur.webp)
+
+### Tableau de bord entreprise
+
+![Tableau de bord entreprise : totaux, émissions par mois et utilisateurs qui émettent le plus](src/assets/captures/tableau-entreprise.webp)
+
+### Ajout d'un trajet
+
+![Fenêtre d'ajout d'un trajet, avec l'estimation de CO₂](src/assets/captures/ajout-trajet.webp)
+
+### Sur téléphone
+
+<p>
+  <img src="src/assets/captures/accueil-mobile.webp" width="260" alt="Page d'accueil sur un téléphone">
+  <img src="src/assets/captures/tableau-utilisateur-mobile.webp" width="260" alt="Tableau de bord utilisateur sur un téléphone">
+</p>
+
 ## Technologies
 
-React 18, React Router 7, Redux Toolkit, Formik et Yup, Tailwind CSS 3 et styled-components, Recharts, Leaflet, Vite 8, Vitest et Testing Library, oxlint.
+React 18, React Router 7, Redux Toolkit, Formik et Yup, Tailwind CSS 3, Recharts, Vite 8, Vitest et Testing Library, oxlint.
 
 ## Démarrer
 
@@ -39,12 +64,12 @@ Toute variable `REACT_APP_*` est écrite en clair dans le JavaScript envoyé au 
 | --- | --- |
 | Inscription, connexion, déconnexion, session expirée | Relié à l'API |
 | Tableau de bord utilisateur : profil, trajets, émissions, véhicules (ajouter, supprimer) | Relié à l'API |
-| Tableau de bord entreprise (rôle `ADMIN`) : liste des utilisateurs | Relié à l'API, en lecture seule |
-| Tableau de bord entreprise : les autres sections | Données d'exemple, signalées à l'écran |
-| Aperçus de la page d'accueil | Données d'exemple, signalées à l'écran |
-| Mot de passe oublié, connexion Google, Microsoft et Apple, contact, newsletter, paramètres, notifications | Pas encore disponible, l'interface le dit |
+| Tableau de bord entreprise (rôle `ADMIN`) : totaux, émissions par mois, plus fortes émissions, liste des comptes | Relié à l'API, en lecture seule |
+| Calculateur de la page d'accueil | Même calcul que l'ajout d'un trajet |
+| Assistant de discussion | Affiché seulement avec une clé Gemini |
+| Mot de passe oublié | Pas encore disponible, l'interface le dit |
 
-Routes de l'API utilisées : `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/users/profile`, `POST` et `DELETE /api/journeys`, `POST` et `DELETE /api/vehicles`, `GET /api/admin/users`.
+Routes de l'API utilisées : `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/users/profile`, `POST` et `DELETE /api/journeys`, `POST` et `DELETE /api/vehicles`, `GET /api/admin/users`, `GET /api/admin/stats`.
 
 Les émissions d'un trajet sont estimées à partir de la distance saisie et d'un facteur fixe par mode de transport (`src/utils/journeys.js`). L'API n'enregistre pas le mode de transport.
 
@@ -63,12 +88,13 @@ La CI (`.github/workflows/ci.yml`) lance `npm ci`, le lint, les tests et le buil
 
 ```
 src/
-  App.js        routes et barre de navigation
+  App.js        routes
   config.js     adresse de l'API
   pages/        une page par route
-  components/   composants partagés, fenêtres, aperçus de l'accueil
+  components/   composants partagés et fenêtres
   services/     appels à l'API
   slices/       état Redux
   utils/        fonctions et hooks partagés
+  assets/       captures d'écran
   test/         fausse couche HTTP et aides pour les tests
 ```

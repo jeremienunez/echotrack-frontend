@@ -68,7 +68,7 @@ export const VehiclesModal = ({ isOpen, onClose, vehicles, onAdd, onRemove }) =>
     <Dialog open={isOpen} onClose={handleClose} labelledBy={TITLE_ID} className="max-w-2xl">
       <DialogContent className="max-h-[80vh] overflow-y-auto px-1">
         <DialogHeader>
-          <DialogTitle id={TITLE_ID} className="text-2xl font-bold">Mes Véhicules</DialogTitle>
+          <DialogTitle id={TITLE_ID}>Mes véhicules</DialogTitle>
           <DialogDescription>Ajoutez les véhicules que vous utilisez, ou retirez ceux que vous n'avez plus.</DialogDescription>
         </DialogHeader>
 

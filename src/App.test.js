@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from './test/helpers';
 
@@ -6,16 +6,16 @@ test('affiche la page d\'accueil avec ses accès au compte', () => {
   renderApp();
 
   expect(
-    screen.getByRole('heading', { level: 1, name: /gestion intelligente de flotte/i })
+    screen.getByRole('heading', { level: 1, name: /trajets de votre flotte/i })
   ).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Connexion' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Commencer' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Connexion' })).toHaveAttribute('href', '/connexion');
+  expect(screen.getByRole('link', { name: 'Créer un compte' })).toHaveAttribute('href', '/inscription');
 });
 
-test('le bouton Connexion de l\'accueil ouvre le formulaire de connexion', async () => {
+test('le lien Connexion de l\'accueil ouvre le formulaire de connexion', async () => {
   renderApp();
 
-  await userEvent.click(screen.getByRole('button', { name: 'Connexion' }));
+  await userEvent.click(screen.getByRole('link', { name: 'Connexion' }));
 
   expect(window.location.pathname).toBe('/connexion');
   expect(screen.getByLabelText('Email')).toBeInTheDocument();
@@ -55,29 +55,23 @@ test('le lien de confidentialité ouvre la partie données personnelles, sans qu
   scrollIntoView.mockRestore();
 });
 
-test('« Demander une Démo » mène au formulaire de contact de l\'accueil', async () => {
-  const scrolledTo = [];
-  const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function record() {
-    scrolledTo.push(this.id);
-  });
+test('le calculateur applique les facteurs de l\'application à la distance choisie', () => {
   renderApp();
 
-  await userEvent.click(screen.getByRole('button', { name: 'Demander une Démo' }));
+  fireEvent.change(screen.getByLabelText('Distance du trajet'), { target: { value: '100' } });
 
-  expect(window.location.pathname).toBe('/');
-  expect(scrolledTo).toEqual(['contact']);
-  scrollIntoView.mockRestore();
+  expect(screen.getByText('En voiture').nextSibling).toHaveTextContent('18,5 kg');
+  expect(screen.getByText('Train').nextSibling).toHaveTextContent('8,9 kg');
+  expect(screen.getByText('À vélo').nextSibling).toHaveTextContent('0 kg');
 });
 
-test('le formulaire de contact n\'annonce pas un envoi qui n\'a pas lieu', async () => {
+test('l\'accueil ne propose rien qui ne marche pas', () => {
   renderApp();
 
-  await userEvent.type(screen.getByPlaceholderText('Votre nom'), 'Léa');
-  await userEvent.type(screen.getByPlaceholderText('Votre email'), 'lea@exemple.test');
-  await userEvent.type(screen.getByPlaceholderText('Votre message'), 'Bonjour');
-  await userEvent.click(screen.getByRole('button', { name: /envoyer le message/i }));
-
-  expect(await screen.findByText(/votre message n'a pas été transmis/i)).toBeInTheDocument();
+  // Le seul champ est le curseur du calculateur : ni contact, ni newsletter sans route dans l'API.
+  expect(document.querySelectorAll('form')).toHaveLength(0);
+  expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+  expect(screen.queryByRole('button', { name: 'Ouvrir le chatbot' })).not.toBeInTheDocument();
 });
 
 test('une adresse inconnue affiche une page dédiée qui ramène à l\'accueil', async () => {
@@ -87,5 +81,5 @@ test('une adresse inconnue affiche une page dédiée qui ramène à l\'accueil',
   await userEvent.click(screen.getByRole('link', { name: /retour à l'accueil/i }));
 
   expect(window.location.pathname).toBe('/');
-  expect(screen.getByRole('heading', { level: 1, name: /gestion intelligente/i })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: /trajets de votre flotte/i })).toBeInTheDocument();
 });
