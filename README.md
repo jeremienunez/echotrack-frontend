@@ -33,6 +33,21 @@ Ils se font dans `.env` (voir `.env.example`) ou dans les variables d'environnem
 
 Toute variable `REACT_APP_*` est écrite en clair dans le JavaScript envoyé au navigateur : n'y mettre aucun secret, et restreindre les clés Google (domaine, API autorisée, quota).
 
+## Ce qui fonctionne
+
+| Partie | État |
+| --- | --- |
+| Inscription, connexion, déconnexion, session expirée | Relié à l'API |
+| Tableau de bord utilisateur : profil, véhicules (nombre), trajets, émissions, ajout d'un trajet | Relié à l'API |
+| Tableau de bord entreprise (rôle `ADMIN`) : liste des utilisateurs | Relié à l'API, en lecture seule |
+| Tableau de bord entreprise : les autres sections | Données d'exemple, signalées à l'écran |
+| Aperçus de la page d'accueil | Données d'exemple, signalées à l'écran |
+| Mot de passe oublié, connexion Google, Microsoft et Apple, contact, newsletter, paramètres, notifications | Pas encore disponible, l'interface le dit |
+
+Routes de l'API utilisées : `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/users/profile`, `POST /api/journeys`, `GET /api/admin/users`.
+
+Les émissions d'un trajet sont estimées à partir de la distance saisie et d'un facteur fixe par mode de transport (`src/utils/journeys.js`). L'API n'enregistre pas le mode de transport.
+
 ## Commandes
 
 | Commande | Effet |
@@ -42,7 +57,7 @@ Toute variable `REACT_APP_*` est écrite en clair dans le JavaScript envoyé au 
 | `npm test` | Tests (mode surveillance dans un terminal, une seule passe en CI) |
 | `npm run build` | Version de production dans `build/` |
 
-La CI (`.github/workflows/ci.yml`) lance `npm ci`, le lint, les tests et le build sur chaque pull request. Elle ne déploie rien. Les tests ne joignent aucun serveur : un appel réseau non simulé les fait échouer.
+La CI (`.github/workflows/ci.yml`) lance `npm ci`, le lint, les tests et le build sur chaque pull request. Elle ne déploie rien. Les tests ne joignent aucun serveur : `src/test/fakeApi.js` remplace le transport HTTP, et un appel réseau non simulé les fait échouer.
 
 ## Organisation du code
 
@@ -51,8 +66,9 @@ src/
   App.js        routes et barre de navigation
   config.js     adresse de l'API
   pages/        une page par route
-  components/   composants partagés, fenêtres, tableaux de bord
+  components/   composants partagés, fenêtres, aperçus de l'accueil
   services/     appels à l'API
   slices/       état Redux
   utils/        fonctions et hooks partagés
+  test/         fausse couche HTTP et aides pour les tests
 ```
