@@ -167,3 +167,20 @@ test('« Se Déconnecter » du menu ferme la session et efface les données', as
   expect(window.location.pathname).toBe('/connexion');
   expect(store.getState().user.data).toBeNull();
 });
+
+test('une réponse arrivée après la déconnexion n\'est pas gardée', async () => {
+  let respond;
+  installFakeApi({
+    'GET /users/profile': () => new Promise((resolve) => { respond = resolve; }),
+  });
+  logInAs();
+  renderApp('/dashboard-utilisateur');
+  await waitFor(() => expect(respond).toBeDefined());
+
+  await userEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
+  respond(reply(200, createProfile()));
+
+  await waitFor(() => expect(store.getState().user.loading).toBe(false));
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  expect(store.getState().user.data).toBeNull();
+});

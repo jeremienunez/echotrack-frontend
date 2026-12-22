@@ -2,15 +2,19 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import userService from '../services/userService';
 import { getApiErrorMessage } from '../services/apiError';
-import { logout, sessionExpired } from './authSlice';
+import { logout, selectSession, sessionExpired } from './authSlice';
 
 export const USERS_PER_PAGE = 10;
 
 export const fetchUsers = createAsyncThunk(
   'admin/fetchUsers',
   async (page, thunkAPI) => {
+    const session = selectSession(thunkAPI.getState());
     try {
-      return await userService.fetchUsers({ page, limit: USERS_PER_PAGE });
+      const users = await userService.fetchUsers({ page, limit: USERS_PER_PAGE });
+      // Réponse arrivée après une déconnexion : ces données ne sont plus à montrer.
+      if (selectSession(thunkAPI.getState()) !== session) return thunkAPI.rejectWithValue(null);
+      return users;
     } catch (error) {
       return thunkAPI.rejectWithValue(
         getApiErrorMessage(error, 'La liste des utilisateurs n\'a pas pu être chargée. Veuillez réessayer.')

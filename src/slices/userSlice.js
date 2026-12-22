@@ -2,14 +2,18 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import userService from '../services/userService';
 import { getApiErrorMessage } from '../services/apiError';
-import { logout, sessionExpired } from './authSlice';
+import { logout, selectSession, sessionExpired } from './authSlice';
 
 // Action asynchrone pour récupérer les données utilisateur
 export const fetchUserData = createAsyncThunk(
   'user/fetchUserData',
   async (_, thunkAPI) => {
+    const session = selectSession(thunkAPI.getState());
     try {
-      return await userService.fetchProfile();
+      const profile = await userService.fetchProfile();
+      // Réponse arrivée après une déconnexion : ces données ne sont plus à montrer.
+      if (selectSession(thunkAPI.getState()) !== session) return thunkAPI.rejectWithValue(null);
+      return profile;
     } catch (error) {
       return thunkAPI.rejectWithValue(
         getApiErrorMessage(error, 'Vos données n\'ont pas pu être chargées. Veuillez réessayer.')
