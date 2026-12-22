@@ -19,6 +19,9 @@ const logIn = async (email = 'lea@exemple.test') => {
   await userEvent.click(screen.getByRole('button', { name: 'Continuer' }));
 };
 
+// La barre de navigation apparaît avant la fin du changement de page : on attend l'adresse.
+const arriveOn = (path) => waitFor(() => expect(window.location.pathname).toBe(path));
+
 const signUp = async ({ confirm = PASSWORD } = {}) => {
   await userEvent.type(screen.getByLabelText('Nom d\'utilisateur'), 'lea');
   await userEvent.type(screen.getByLabelText('Email'), 'lea@exemple.test');
@@ -104,8 +107,8 @@ describe('connexion', () => {
 
     await logIn();
 
-    expect(await screen.findByRole('link', { name: 'Dashboard Utilisateur' })).toBeInTheDocument();
-    expect(window.location.pathname).toBe('/dashboard-utilisateur');
+    await arriveOn('/dashboard-utilisateur');
+    expect(screen.getByRole('link', { name: 'Dashboard Utilisateur' })).toBeInTheDocument();
     expect(calls[0].body).toEqual({ email: 'lea@exemple.test', password: PASSWORD });
   });
 
@@ -118,8 +121,8 @@ describe('connexion', () => {
 
     await logIn();
 
-    expect(await screen.findByRole('link', { name: 'Dashboard Entreprise' })).toBeInTheDocument();
-    expect(window.location.pathname).toBe('/dashboard-entreprise');
+    await arriveOn('/dashboard-entreprise');
+    expect(screen.getByRole('link', { name: 'Dashboard Entreprise' })).toBeInTheDocument();
   });
 
   test('affiche le refus de l\'API quand les identifiants sont faux', async () => {
@@ -157,7 +160,7 @@ describe('session', () => {
     installFakeApi({ 'POST /auth/login': loginReply(), 'GET /users/profile': PROFILE });
     const { unmount } = renderApp('/connexion');
     await logIn();
-    await screen.findByRole('link', { name: 'Dashboard Utilisateur' });
+    await arriveOn('/dashboard-utilisateur');
     unmount();
 
     renderApp('/dashboard-entreprise');
@@ -173,24 +176,25 @@ describe('session', () => {
     });
     renderApp('/connexion');
     await logIn();
-    await screen.findByRole('link', { name: 'Dashboard Utilisateur' });
+    await arriveOn('/dashboard-utilisateur');
 
     await api.get('/vehicles').catch(() => {});
 
+    await arriveOn('/connexion');
     expect(await screen.findByRole('status')).toHaveTextContent('Votre session a expiré');
-    expect(window.location.pathname).toBe('/connexion');
     expect(localStorage.getItem('user')).toBeNull();
-    expect(calls.at(-1).authorization).toMatch(/^Bearer .+\..+\..+$/);
+    expect(calls.find(({ key }) => key === 'GET /vehicles').authorization).toMatch(/^Bearer .+\..+\..+$/);
   });
 
   test('se déconnecter efface la session', async () => {
     installFakeApi({ 'POST /auth/login': loginReply(), 'GET /users/profile': PROFILE });
     renderApp('/connexion');
     await logIn();
+    await arriveOn('/dashboard-utilisateur');
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Se déconnecter' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
 
-    expect(window.location.pathname).toBe('/connexion');
+    await arriveOn('/connexion');
     expect(localStorage.getItem('user')).toBeNull();
   });
 });
