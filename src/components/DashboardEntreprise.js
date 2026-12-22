@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from 'react';
-import { useSelector } from 'react-redux';
+import React, { useState } from 'react';
 import { 
   AreaChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
@@ -748,13 +747,6 @@ const Header = ({ isProfileOpen, setIsProfileOpen, isMobile }) => (
 );
 
 const DashboardEntreprise = () => {
-  const auth = useSelector(state => state.auth);
-
-  useEffect(() => {
-    console.log("Dashboard Component Mounted");
-    console.log("Auth State:", auth);
-  }, [auth]);
-
   // Détecter le mobile
   const isMobile = window.innerWidth < 768; 
 

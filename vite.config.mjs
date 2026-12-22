@@ -39,8 +39,12 @@ export default defineConfig(({ mode }) => {
   // API accepts (CORS); 3000 is the API's own port.
   const { PORT } = loadEnv(mode, process.cwd(), 'PORT');
   const define = {};
-  for (const key of new Set([...READ_BY_CODE, ...Object.keys(env)])) {
-    define[`process.env.${key}`] = env[key] === undefined ? 'undefined' : JSON.stringify(env[key]);
+  // Vitest reads process.env directly (see test.env below): the values of a local .env stay out
+  // of the tests, and an unset variable is not turned into the text "undefined".
+  if (mode !== 'test') {
+    for (const key of new Set([...READ_BY_CODE, ...Object.keys(env)])) {
+      define[`process.env.${key}`] = env[key] === undefined ? 'undefined' : JSON.stringify(env[key]);
+    }
   }
 
   return {
@@ -60,6 +64,7 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       globals: true,
       setupFiles: './src/setupTests.js',
+      env: { REACT_APP_API_BASE_URL: 'http://api.test' },
     },
   };
 });
