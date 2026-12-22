@@ -1,36 +1,46 @@
 // src/slices/userSlice.js
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import api from '../services/api'; // Assurez-vous que le chemin est correct
+import userService from '../services/userService';
+import { getApiErrorMessage } from '../services/apiError';
+import { logout, sessionExpired } from './authSlice';
 
 // Action asynchrone pour récupérer les données utilisateur
 export const fetchUserData = createAsyncThunk(
   'user/fetchUserData',
   async (_, thunkAPI) => {
     try {
-      const response = await api.get('/users/profile');
-      return response.data;
+      return await userService.fetchProfile();
     } catch (error) {
-      const message = error.response?.data?.message || error.message || 'Erreur lors de la récupération des données utilisateur';
-      return thunkAPI.rejectWithValue(message);
+      return thunkAPI.rejectWithValue(
+        getApiErrorMessage(error, 'Vos données n\'ont pas pu être chargées. Veuillez réessayer.')
+      );
     }
   }
 );
 
+export const addJourney = createAsyncThunk(
+  'user/addJourney',
+  async (journey, thunkAPI) => {
+    try {
+      return await userService.addJourney(journey);
+    } catch (error) {
+      return thunkAPI.rejectWithValue(
+        getApiErrorMessage(error, 'Le trajet n\'a pas pu être enregistré. Veuillez réessayer.')
+      );
+    }
+  }
+);
+
+const initialState = {
+  data: null,
+  loading: false,
+  error: null,
+};
+
 const userSlice = createSlice({
   name: 'user',
-  initialState: {
-    data: null,
-    loading: false,
-    error: null,
-  },
-  reducers: {
-    // Vous pouvez ajouter des actions synchrones si nécessaire
-    clearUserData: (state) => {
-      state.data = null;
-      state.loading = false;
-      state.error = null;
-    },
-  },
+  initialState,
+  reducers: {},
   extraReducers: (builder) => {
     builder
       .addCase(fetchUserData.pending, (state) => {
@@ -44,11 +54,15 @@ const userSlice = createSlice({
       .addCase(fetchUserData.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
-      });
+      })
+      .addCase(addJourney.fulfilled, (state, action) => {
+        state.data?.journeys.push(action.payload);
+      })
+      // Les données d'un utilisateur ne doivent pas rester pour le suivant.
+      .addCase(logout, () => initialState)
+      .addCase(sessionExpired, () => initialState);
   },
 });
-
-export const { clearUserData } = userSlice.actions;
 
 // Sélecteurs
 export const selectUserData = (state) => state.user.data;

@@ -12,6 +12,11 @@ import {
 import { AddTripModal } from '../components/Modals/AddTripModal';
 import { FindRouteModal } from '../components/Modals/FindRouteModal';
 import { TripOverviewModal } from '../components/Modals/TripOverviewModal';
+import {
+  countThisMonth, formatNumber, monthlyReduction, sortByMostRecent, totalEmissions
+} from '../utils/journeys';
+import { formatDate } from './ui/utils';
+import ExampleDataNotice from './ExampleDataNotice';
 
 const DashboardUtilisateur = () => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -24,33 +29,30 @@ const DashboardUtilisateur = () => {
   const [trips, setTrips] = useState([
     {
       id: 1,
-      date: '2024-03-01',
+      startTime: '2024-03-01T08:30:00',
       distance: 12.5,
-      emissions: 2.3,
-      duration: '25 minutes',
-      travelMode: 'DRIVING',
-      origin: 'Paris',
-      destination: 'Versailles'
+      duration: 25,
+      emissionsCo2: 2.3,
+      startLocation: 'Paris',
+      endLocation: 'Versailles'
     },
     {
       id: 2,
-      date: '2024-03-02',
+      startTime: '2024-03-02T09:00:00',
       distance: 8.2,
-      emissions: 1.5,
-      duration: '15 minutes',
-      travelMode: 'TRAIN',
-      origin: 'Lyon',
-      destination: 'Villeurbanne'
+      duration: 15,
+      emissionsCo2: 1.5,
+      startLocation: 'Lyon',
+      endLocation: 'Villeurbanne'
     },
     {
       id: 3,
-      date: '2024-03-03',
-      distance: 200.0,
-      emissions: 50.0,
-      duration: '1h 20 minutes',
-      travelMode: 'PLANE',
-      origin: 'Marseille',
-      destination: 'Aix-en-Provence'
+      startTime: '2024-03-03T14:00:00',
+      distance: 200,
+      duration: 80,
+      emissionsCo2: 50,
+      startLocation: 'Marseille',
+      endLocation: 'Nice'
     }
   ]);
 
@@ -63,52 +65,7 @@ const DashboardUtilisateur = () => {
     { month: 'Jun', emissions: 65, objectif: 105 }
   ];
 
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('fr-FR', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric'
-    });
-  };
-
-  const calculateTotalEmissions = () => {
-    return trips.reduce((total, trip) => {
-      const emissionValue = typeof trip.emissions === 'string' ? parseFloat(trip.emissions) : trip.emissions;
-      return total + (emissionValue || 0);
-    }, 0).toFixed(2);
-  };
-
-  const getMonthlyTrips = () => {
-    const currentMonth = new Date().getMonth();
-    return trips.filter(trip => new Date(trip.date).getMonth() === currentMonth).length;
-  };
-
-  const calculateMonthlyReduction = () => {
-    const currentDate = new Date();
-    const currentMonth = currentDate.getMonth();
-    const previousMonth = currentMonth === 0 ? 11 : currentMonth - 1;
-
-    const currentMonthTrips = trips.filter(trip => 
-      new Date(trip.date).getMonth() === currentMonth
-    );
-    const previousMonthTrips = trips.filter(trip => 
-      new Date(trip.date).getMonth() === previousMonth
-    );
-
-    const currentEmissions = currentMonthTrips.reduce((total, trip) => {
-      const emissionValue = typeof trip.emissions === 'string' ? parseFloat(trip.emissions) : trip.emissions;
-      return total + (emissionValue || 0);
-    }, 0);
-
-    const previousEmissions = previousMonthTrips.reduce((total, trip) => {
-      const emissionValue = typeof trip.emissions === 'string' ? parseFloat(trip.emissions) : trip.emissions;
-      return total + (emissionValue || 0);
-    }, 0);
-
-    if (previousEmissions === 0) return "N/A";
-    const reduction = ((previousEmissions - currentEmissions) / previousEmissions) * 100;
-    return `${reduction.toFixed(1)}%`;
-  };
+  const reduction = monthlyReduction(trips);
 
   const statisticsData = [
     {
@@ -123,48 +80,26 @@ const DashboardUtilisateur = () => {
       icon: <Train className="w-6 h-6 text-green-600" />,
       bgColor: 'bg-green-50',
       label: 'Trajets ce mois',
-      getValue: getMonthlyTrips
+      getValue: () => countThisMonth(trips)
     },
     {
       id: 3,
       icon: <Leaf className="w-6 h-6 text-orange-600" />,
       bgColor: 'bg-orange-50',
       label: 'Émissions Totales',
-      getValue: () => `${calculateTotalEmissions()} kg`
+      getValue: () => `${formatNumber(totalEmissions(trips))} kg`
     },
     {
       id: 4,
       icon: <Target className="w-6 h-6 text-purple-600" />,
       bgColor: 'bg-purple-50',
       label: 'Objectif Mensuel',
-      getValue: calculateMonthlyReduction
+      getValue: () => (reduction === null ? 'N/A' : `${formatNumber(reduction)} %`)
     }
   ];
 
-  const handleAddTrip = (tripData) => {
-    const emissionsByMode = {
-      DRIVING: 0.185, 
-      TRAIN: 0.089,
-      PLANE: 0.25
-    };
-
-    const mode = tripData.travelMode;
-    let emissions;
-    if (mode === 'PLANE') {
-      emissions = (emissionsByMode[mode] * 1000).toFixed(2);
-    } else {
-      const distanceValue = parseFloat(tripData.distance.replace(' km', ''));
-      emissions = (distanceValue * emissionsByMode[mode]).toFixed(2);
-    }
-
-    const newTrip = {
-      ...tripData,
-      id: Date.now(),
-      emissions: `${emissions} kg CO₂`
-    };
-
-    setTrips(prevTrips => [...prevTrips, newTrip]);
-    setShowAddTripModal(false);
+  const handleAddTrip = (trip) => {
+    setTrips((previousTrips) => [...previousTrips, { ...trip, id: Date.now() }]);
   };
 
   const navigationMenu = (
@@ -274,6 +209,7 @@ const DashboardUtilisateur = () => {
         </header>
 
         <main className="px-4 py-8" style={{ maxHeight: 'calc(900px - 116px)', overflow: 'auto' }}>
+          <ExampleDataNotice />
           <div className="grid grid-cols-2 gap-4 mb-8">
             <button
               onClick={() => setShowAddTripModal(true)}
@@ -350,16 +286,16 @@ const DashboardUtilisateur = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200">
-                    {trips.slice(0, 5).map((trip) => (
+                    {sortByMostRecent(trips).slice(0, 5).map((trip) => (
                       <tr key={trip.id} className="hover:bg-gray-50">
                         <td className="px-4 py-2 text-sm text-gray-900 flex items-center gap-2">
                           <Calendar className="w-4 h-4 text-gray-500" />
-                          {formatDate(trip.date)}
+                          {formatDate(trip.startTime)}
                         </td>
-                        <td className="px-4 py-2 text-sm text-gray-900 text-right">{trip.distance} km</td>
+                        <td className="px-4 py-2 text-sm text-gray-900 text-right">{formatNumber(trip.distance)} km</td>
                         <td className="px-4 py-2 text-right">
                           <span className="inline-flex px-2 py-1 bg-green-100 text-green-700 rounded text-sm font-medium">
-                            {trip.emissions}  
+                            {formatNumber(trip.emissionsCo2)} kg
                           </span>
                         </td>
                       </tr>

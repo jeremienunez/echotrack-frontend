@@ -20,6 +20,7 @@ import {
 import { X } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { formatDuration, formatNumber, sortByMostRecent } from '../../utils/journeys';
 
 export const TripOverviewModal = ({ isOpen, onClose, trips }) => {
   // Fonction pour formater la date en français
@@ -59,7 +60,7 @@ export const TripOverviewModal = ({ isOpen, onClose, trips }) => {
             <Table>
               <TableHead>
                 <TableRow>
-                  {['Départ', 'Arrivée', 'Distance', 'Durée', 'Mode de Transport', 'Émissions', 'Date'].map((header) => (
+                  {['Départ', 'Arrivée', 'Distance', 'Durée', 'Émissions', 'Date'].map((header) => (
                     <TableCell key={header} align="left" sx={{ fontWeight: 'bold' }}>
                       {header}
                     </TableCell>
@@ -67,15 +68,14 @@ export const TripOverviewModal = ({ isOpen, onClose, trips }) => {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {trips.map((trip) => (
+                {sortByMostRecent(trips).map((trip) => (
                   <TableRow key={trip.id} hover>
-                    <TableCell>{trip.origin}</TableCell>
-                    <TableCell>{trip.destination}</TableCell>
-                    <TableCell>{trip.distance} km</TableCell>
-                    <TableCell>{trip.duration}</TableCell>
-                    <TableCell>{trip.travelMode}</TableCell>
-                    <TableCell>{trip.emissions}</TableCell>
-                    <TableCell>{formatDate(trip.date)}</TableCell>
+                    <TableCell>{trip.startLocation}</TableCell>
+                    <TableCell>{trip.endLocation}</TableCell>
+                    <TableCell>{formatNumber(trip.distance)} km</TableCell>
+                    <TableCell>{formatDuration(trip.duration)}</TableCell>
+                    <TableCell>{formatNumber(trip.emissionsCo2)} kg CO₂</TableCell>
+                    <TableCell>{formatDate(trip.startTime)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
