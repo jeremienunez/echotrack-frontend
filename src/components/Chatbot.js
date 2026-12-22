@@ -60,7 +60,16 @@ const PhraseCarousel = ({ phrases, onClick }) => {
   );
 };
 
-const formatBotMessage = (message) => {
+// La réponse vient d'un service externe et peut reprendre le texte saisi : elle est échappée avant la mise en forme.
+const escapeHtml = (text) => text
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;');
+
+const formatBotMessage = (text) => {
+  let message = escapeHtml(text);
+
   // Formatage des titres
   message = message.replace(/\*\*(.*?)\*\*/g, '<span class="font-bold text-green-700">$1</span>');
   
