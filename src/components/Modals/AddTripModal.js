@@ -1,6 +1,6 @@
 // src/components/Modals/AddTripModal.js
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Input } from '../ui/input';
 import { Button } from '../ui/Button';
 import {
@@ -11,7 +11,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '../ui/dialog';
-import { Navigation, Timer, Leaf, X, AlertCircle } from 'lucide-react';
+import { Navigation, Timer, Leaf, AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription } from '../ui/alert';
 
 export const AddTripModal = ({ isOpen, onClose, onAddTrip }) => {
@@ -24,16 +24,26 @@ export const AddTripModal = ({ isOpen, onClose, onAddTrip }) => {
   const [isCalculating, setIsCalculating] = useState(false);
   const [error, setError] = useState('');
 
+  const resetForm = () => {
+    setOrigin('');
+    setDestination('');
+    setDistance('');
+    setDuration('');
+    setEmissions('');
+    setTravelMode('DRIVING');
+    setIsCalculating(false);
+    setError('');
+  };
+
   const getMapUrl = () => {
     if (!origin || !destination) return null;
     return `https://www.google.com/maps/embed/v1/directions?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&mode=${travelMode.toLowerCase()}&key=${process.env.REACT_APP_GOOGLE_MAPS_API_KEY}`;
   };
 
-  useEffect(() => {
-    if (isOpen) {
-      resetForm();
-    }
-  }, [isOpen]);
+  const handleClose = () => {
+    resetForm();
+    onClose();
+  };
 
   const handleAddTrip = () => {
     if (travelMode !== 'PLANE' && (!origin || !destination)) {
@@ -52,8 +62,7 @@ export const AddTripModal = ({ isOpen, onClose, onAddTrip }) => {
     };
 
     onAddTrip(tripData);
-    onClose();
-    resetForm();
+    handleClose();
   };
 
   const calculateEmissions = async () => {
@@ -74,7 +83,7 @@ export const AddTripModal = ({ isOpen, onClose, onAddTrip }) => {
         const emissionsCalc = (fixedDistance * 0.25).toFixed(2);
         setEmissions(`${emissionsCalc} kg CO₂`);
       }
-    } catch (error) {
+    } catch {
       setError('Erreur lors du calcul du trajet. Veuillez réessayer.');
     } finally {
       setIsCalculating(false);
@@ -116,19 +125,8 @@ export const AddTripModal = ({ isOpen, onClose, onAddTrip }) => {
     });
   };
 
-  const resetForm = () => {
-    setOrigin('');
-    setDestination('');
-    setDistance('');
-    setDuration('');
-    setEmissions('');
-    setTravelMode('DRIVING');
-    setIsCalculating(false);
-    setError('');
-  };
-
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onClose={handleClose}>
       <DialogContent className="sm:max-w-[3000px] md:max-w-[1200px] max-h-[90vh] overflow-y-auto p-8">
         <DialogHeader className="space-y-4">
           <DialogTitle className="text-3xl font-bold">Ajouter un Trajet</DialogTitle>
@@ -238,7 +236,7 @@ export const AddTripModal = ({ isOpen, onClose, onAddTrip }) => {
 
         <DialogFooter>
           <div className="flex justify-end gap-4 mt-8">
-            <Button variant="outline" onClick={onClose} className="px-8 py-3 text-lg">
+            <Button variant="outline" onClick={handleClose} className="px-8 py-3 text-lg">
               Annuler
             </Button>
             <Button

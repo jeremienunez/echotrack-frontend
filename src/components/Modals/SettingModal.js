@@ -44,24 +44,24 @@ export const SettingsModal = ({ isOpen, onClose }) => {
               <h3 className="text-xl font-semibold mb-2">Informations du Profil</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Nom</label>
-                  <input 
+                  <label htmlFor="settings-name" className="block text-sm font-medium text-gray-700">Nom</label>
+                  <input id="settings-name" 
                     type="text" 
                     defaultValue="John Doe" 
                     className="mt-1 block w-full border border-gray-300 rounded-md p-2"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Adresse e-mail</label>
-                  <input 
+                  <label htmlFor="settings-email" className="block text-sm font-medium text-gray-700">Adresse e-mail</label>
+                  <input id="settings-email" 
                     type="email" 
                     defaultValue="john.doe@example.com" 
                     className="mt-1 block w-full border border-gray-300 rounded-md p-2"
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700">Photo de Profil</label>
-                  <input 
+                  <label htmlFor="settings-photo" className="block text-sm font-medium text-gray-700">Photo de Profil</label>
+                  <input id="settings-photo" 
                     type="file" 
                     accept="image/*" 
                     className="mt-1 block w-full text-sm text-gray-500"
@@ -112,15 +112,15 @@ export const SettingsModal = ({ isOpen, onClose }) => {
               <h3 className="text-xl font-semibold mb-2">Unités de Mesure</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Distance</label>
-                  <select className="mt-1 block w-full border border-gray-300 rounded-md p-2">
+                  <label htmlFor="settings-distance-unit" className="block text-sm font-medium text-gray-700">Distance</label>
+                  <select id="settings-distance-unit" className="mt-1 block w-full border border-gray-300 rounded-md p-2">
                     <option>Kilomètres (km)</option>
                     <option>Miles (mi)</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Émissions</label>
-                  <select className="mt-1 block w-full border border-gray-300 rounded-md p-2">
+                  <label htmlFor="settings-emissions-unit" className="block text-sm font-medium text-gray-700">Émissions</label>
+                  <select id="settings-emissions-unit" className="mt-1 block w-full border border-gray-300 rounded-md p-2">
                     <option>kg CO₂</option>
                     <option>g CO₂</option>
                   </select>

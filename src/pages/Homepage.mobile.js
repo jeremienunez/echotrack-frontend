@@ -13,7 +13,7 @@ import slackImage from '../pages/imagebank/slack.jpeg';
 
 // Component imports
 import TermsModal from '../components/TermsModal';
-import Chatbot from '../components/Chatbot';
+import { useEscapeKey } from '../utils/useEscapeKey';
 import {
   Layout,
   Section,
@@ -47,6 +47,8 @@ import {
 const FleetPerformanceChart = lazy(() => import('../components/FleetPerformanceChart'));
 const DashboardUtilisateur = lazy(() => import('../components/DashboardUtilisateur'));
 const DashboardEntreprise = lazy(() => import('../components/DashboardEntreprise'));
+
+const CURRENT_YEAR = new Date().getFullYear();
 
 // Animation variants
 const containerVariant = {
@@ -185,6 +187,7 @@ const HomePage = () => {
   
   // État pour gérer la visibilité du modal
   const [isModalOpen, setIsModalOpen] = useState(false);
+  useEscapeKey(isModalOpen, () => setIsModalOpen(false));
 
   // Fonction de navigation
   const handleConnexion = () => navigate('/connexion');
@@ -822,7 +825,7 @@ const HomePage = () => {
       {/* Footer */}
       <footer className="py-6 bg-gray-900">
         <div className="container mx-auto px-4 text-center text-gray-300">
-          <p>&copy; {new Date().getFullYear()} EchoTrack. Tous droits réservés.</p>
+          <p>&copy; {CURRENT_YEAR} EchoTrack. Tous droits réservés.</p>
           
           <div className="flex justify-center space-x-4 my-4">
             <a 
@@ -898,20 +901,27 @@ const HomePage = () => {
       {isModalOpen && (
         <div 
           className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
-          onClick={() => setIsModalOpen(false)} // Fermer en cliquant sur le fond
+          role="presentation"
+          onClick={(e) => {
+            // Fermer en cliquant sur le fond, pas à l'intérieur
+            if (e.target === e.currentTarget) setIsModalOpen(false);
+          }}
         >
           <div 
             className="bg-white w-11/12 max-w-2xl p-6 rounded-lg shadow-lg relative"
-            onClick={(e) => e.stopPropagation()} // Empêcher la fermeture en cliquant à l'intérieur
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dashboard-modal-title"
           >
             <button
               onClick={() => setIsModalOpen(false)}
+              aria-label="Fermer"
               className="absolute top-2 right-2 text-gray-500 hover:text-black"
             >
               <X size={24} />
             </button>
             <div className="flex flex-col space-y-4">
-              <h2 className="text-2xl font-bold text-gray-800">Tableau de Bord</h2>
+              <h2 id="dashboard-modal-title" className="text-2xl font-bold text-gray-800">Tableau de Bord</h2>
               <div className="flex space-x-4">
                 {/* Bouton Vue Utilisateur */}
                 <button

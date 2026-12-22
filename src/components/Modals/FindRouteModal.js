@@ -44,7 +44,7 @@ export const FindRouteModal = ({ isOpen, onClose }) => {
         const emissionsCalc = (fixedDistance * 0.25).toFixed(2);
         setEmissions(`${emissionsCalc} kg CO₂`);
       }
-    } catch (error) {
+    } catch {
       setError('Erreur lors du calcul du trajet. Veuillez réessayer.');
     } finally {
       setIsCalculating(false);
@@ -108,7 +108,7 @@ export const FindRouteModal = ({ isOpen, onClose }) => {
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={handleClose}>
+    <Dialog open={isOpen} onClose={handleClose}>
       <DialogContent className="sm:max-w-[1126px] p-6">
         <DialogHeader>
           <DialogTitle className="text-2xl font-bold">Trouver un Itinéraire</DialogTitle>
@@ -127,8 +127,9 @@ export const FindRouteModal = ({ isOpen, onClose }) => {
         <div className="space-y-6 py-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium">Départ</label>
+              <label htmlFor="route-origin" className="block text-sm font-medium">Départ</label>
               <Input
+                id="route-origin"
                 type="text"
                 value={origin}
                 onChange={(e) => setOrigin(e.target.value)}
@@ -137,8 +138,9 @@ export const FindRouteModal = ({ isOpen, onClose }) => {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium">Destination</label>
+              <label htmlFor="route-destination" className="block text-sm font-medium">Destination</label>
               <Input
+                id="route-destination"
                 type="text"  
                 value={destination}
                 onChange={(e) => setDestination(e.target.value)}
@@ -150,8 +152,9 @@ export const FindRouteModal = ({ isOpen, onClose }) => {
 
           <div className="flex flex-col md:flex-row gap-4">
             <div className="flex-grow">
-              <label className="block text-sm font-medium">Mode de Transport</label>
+              <label htmlFor="route-travel-mode" className="block text-sm font-medium">Mode de Transport</label>
               <select
+                id="route-travel-mode"
                 value={travelMode}
                 onChange={(e) => setTravelMode(e.target.value)}  
                 className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2"
@@ -225,6 +228,7 @@ export const FindRouteModal = ({ isOpen, onClose }) => {
         <button 
           type="button"
           onClick={handleClose}
+          aria-label="Fermer"
           className="absolute top-4 right-4 text-gray-400 hover:text-gray-500"
         >
           <X className="w-6 h-6" />
