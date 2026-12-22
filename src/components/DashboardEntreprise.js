@@ -9,6 +9,9 @@ import {
   Trash2, Edit, RefreshCw, MapPin
 } from 'lucide-react';
 import { useEscapeKey } from '../utils/useEscapeKey';
+import { getDisplayName, getInitials } from '../utils/userDisplay';
+import { Alert, AlertDescription } from './ui/alert';
+import ExampleDataNotice from './ExampleDataNotice';
 import DemoVehicleLocation from '../components/Section/VehicleLocationmap';
 
 // ---- Données d'exemple ----
@@ -20,6 +23,9 @@ const emissionsData = [
   { month: 'Mai', emissions: 85, objectif: 110, reduction: 25 },
   { month: 'Jun', emissions: 65, objectif: 105, reduction: 30 }
 ];
+
+// Utilisateur et liste affichés dans l'aperçu de la page d'accueil.
+const exampleUser = { firstName: 'Jean', lastName: 'Dupont', email: 'j.dupont@company.fr' };
 
 const usersData = [
   { id: 1, name: 'Marie Dupont', email: 'm.dupont@company.fr', role: 'Admin', status: 'Actif' },
@@ -320,99 +326,153 @@ const matchesSearch = (user, searchTerm) => {
   return `${user.name} ${user.email} ${user.role}`.toLowerCase().includes(term);
 };
 
-const UsersContent = ({ searchTerm, setSearchTerm }) => (
-  <div className="space-y-6">
-    <div className="flex justify-between items-center">
-      <h2 className="text-2xl font-bold">Gestion des Utilisateurs</h2>
-      <ActionButton 
-        icon={PlusCircle} 
-        label="Nouvel Utilisateur" 
-        disabled
-      />
+const UsersPagination = ({ page, totalPages, total, loading, onPageChange }) => (
+  <div className="flex items-center justify-between text-sm text-gray-600">
+    <span>{total} utilisateur{total > 1 ? 's' : ''}, page {page} sur {Math.max(totalPages, 1)}</span>
+    <div className="flex gap-2">
+      <button
+        className="px-3 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
+        disabled={loading || page <= 1}
+        onClick={() => onPageChange(page - 1)}
+      >
+        Précédent
+      </button>
+      <button
+        className="px-3 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
+        disabled={loading || page >= totalPages}
+        onClick={() => onPageChange(page + 1)}
+      >
+        Suivant
+      </button>
     </div>
-
-    <div className="flex gap-4 mb-6">
-      <SearchBar 
-        placeholder="Rechercher un utilisateur..." 
-        onSearch={setSearchTerm}
-      />
-      <ActionButton 
-        icon={Filter} 
-        label="Filtres" 
-        variant="secondary"
-        disabled
-      />
-      <ActionButton 
-        icon={Download} 
-        label="Exporter" 
-        variant="secondary"
-        disabled
-      />
-    </div>
-
-    <Card>
-      <CardContent className="p-0">
-        <table className="w-full">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-6 py-4 text-left text-sm font-medium text-gray-500">Nom</th>
-              <th className="px-6 py-4 text-left text-sm font-medium text-gray-500">Email</th>
-              <th className="px-6 py-4 text-left text-sm font-medium text-gray-500">Rôle</th>
-              <th className="px-6 py-4 text-left text-sm font-medium text-gray-500">Statut</th>
-              <th className="px-6 py-4 text-left text-sm font-medium text-gray-500">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-200">
-            {usersData.filter((user) => matchesSearch(user, searchTerm)).map((user) => (
-              <tr key={user.id} className="hover:bg-gray-50">
-                <td className="px-6 py-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center">
-                      <span className="text-sm font-medium text-green-700">
-                        {user.name.split(' ').map(n => n[0]).join('')}
-                      </span>
-                    </div>
-                    <span className="font-medium">{user.name}</span>
-                  </div>
-                </td>
-                <td className="px-6 py-4 text-gray-600">{user.email}</td>
-                <td className="px-6 py-4">
-                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                    user.role === 'Admin' ? 'bg-purple-100 text-purple-700' :
-                    user.role === 'Manager' ? 'bg-blue-100 text-blue-700' :
-                    'bg-gray-100 text-gray-700'
-                  }`}>
-                    {user.role}
-                  </span>
-                </td>
-                <td className="px-6 py-4">
-                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                    user.status === 'Actif' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-                  }`}>
-                    {user.status}
-                  </span>
-                </td>
-                <td className="px-6 py-4">
-                  <div className="flex items-center gap-2">
-                    <button className="p-1 hover:bg-gray-100 rounded" aria-label={`Modifier ${user.name}`}>
-                      <Edit className="w-4 h-4 text-gray-500" />
-                    </button>
-                    <button className="p-1 hover:bg-gray-100 rounded" aria-label={`Réinitialiser ${user.name}`}>
-                      <RefreshCw className="w-4 h-4 text-gray-500" />
-                    </button>
-                    <button className="p-1 hover:bg-gray-100 rounded text-red-500" aria-label={`Supprimer ${user.name}`}>
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </CardContent>
-    </Card>
   </div>
 );
+
+const getEmptyUsersMessage = ({ rows, error }) => {
+  if (rows) return 'Aucun utilisateur trouvé.';
+  return error ? 'Utilisateurs indisponibles.' : 'Chargement des utilisateurs...';
+};
+
+// Sans usersList, la section montre la liste d'exemple.
+const UsersContent = ({ searchTerm, setSearchTerm, usersList }) => {
+  const visibleUsers = (usersList ? usersList.rows ?? [] : usersData)
+    .filter((user) => matchesSearch(user, searchTerm));
+
+  return (
+    <div className="space-y-6">
+      {usersList?.error && (
+        <Alert variant="destructive" className="flex-wrap">
+          <AlertCircle className="w-5 h-5 flex-shrink-0" />
+          <AlertDescription>{usersList.error}</AlertDescription>
+          <button
+            className="ml-auto px-3 py-1 rounded-lg bg-white border border-red-200 text-sm font-medium hover:bg-red-100"
+            onClick={() => usersList.onPageChange(usersList.page)}
+          >
+            Réessayer
+          </button>
+        </Alert>
+      )}
+      <div className="flex justify-between items-center">
+        <h2 className="text-2xl font-bold">Gestion des Utilisateurs</h2>
+        <ActionButton 
+          icon={PlusCircle} 
+          label="Nouvel Utilisateur" 
+          disabled
+        />
+      </div>
+
+      <div className="flex gap-4 mb-6">
+        <SearchBar 
+          placeholder={usersList ? 'Rechercher dans cette page...' : 'Rechercher un utilisateur...'}
+          onSearch={setSearchTerm}
+        />
+        <ActionButton 
+          icon={Filter} 
+          label="Filtres" 
+          variant="secondary"
+          disabled
+        />
+        <ActionButton 
+          icon={Download} 
+          label="Exporter" 
+          variant="secondary"
+          disabled
+        />
+      </div>
+
+      <Card>
+        <CardContent className="p-0 overflow-x-auto">
+          <table className="w-full">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-4 text-left text-sm font-medium text-gray-500">Nom</th>
+                <th className="px-6 py-4 text-left text-sm font-medium text-gray-500">Email</th>
+                <th className="px-6 py-4 text-left text-sm font-medium text-gray-500">Rôle</th>
+                <th className="px-6 py-4 text-left text-sm font-medium text-gray-500">Statut</th>
+                <th className="px-6 py-4 text-left text-sm font-medium text-gray-500">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {visibleUsers.map((user) => (
+                <tr key={user.id} className="hover:bg-gray-50">
+                  <td className="px-6 py-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center">
+                        <span className="text-sm font-medium text-green-700">
+                          {getInitials({ username: user.name })}
+                        </span>
+                      </div>
+                      <span className="font-medium">{user.name}</span>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 text-gray-600">{user.email}</td>
+                  <td className="px-6 py-4">
+                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                      user.role === 'Admin' ? 'bg-purple-100 text-purple-700' :
+                      user.role === 'Manager' ? 'bg-blue-100 text-blue-700' :
+                      'bg-gray-100 text-gray-700'
+                    }`}>
+                      {user.role}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4">
+                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                      user.status === 'Actif' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                    }`}>
+                      {user.status}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4">
+                    <div className="flex items-center gap-2">
+                      <button className="p-1 rounded disabled:opacity-50 disabled:cursor-not-allowed" disabled title="Pas encore disponible" aria-label={`Modifier ${user.name}`}>
+                        <Edit className="w-4 h-4 text-gray-500" />
+                      </button>
+                      <button className="p-1 rounded disabled:opacity-50 disabled:cursor-not-allowed" disabled title="Pas encore disponible" aria-label={`Réinitialiser ${user.name}`}>
+                        <RefreshCw className="w-4 h-4 text-gray-500" />
+                      </button>
+                      <button className="p-1 rounded text-red-500 disabled:opacity-50 disabled:cursor-not-allowed" disabled title="Pas encore disponible" aria-label={`Supprimer ${user.name}`}>
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {visibleUsers.length === 0 && (
+                <tr>
+                  <td colSpan="5" className="px-6 py-8 text-center text-sm text-gray-500">
+                    {usersList ? getEmptyUsersMessage(usersList) : 'Aucun utilisateur trouvé.'}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
+
+      {usersList?.rows && <UsersPagination {...usersList} />}
+    </div>
+  );
+};
 
 const ApiContent = () => (
   <div className="space-y-6">
@@ -647,9 +707,9 @@ const navigationItems = [
   { id: 'support', label: 'Support', icon: HelpCircle }
 ];
 
-// Sur mobile, un clic sur une icône ouvre la modal.
-// Sur desktop, un clic sur un bouton change la section.
-const NavigationBar = ({ activeSection, setActiveSection, isMobile, setShowModal }) => (
+// Dans l'aperçu sur mobile, un clic sur une icône ouvre la modal.
+// Ailleurs, un clic sur un bouton change la section.
+const NavigationBar = ({ activeSection, setActiveSection, isMobile, opensInModal, setShowModal }) => (
   <nav className="bg-white border-b">
     <div className="max-w-7xl mx-auto px-6">
       <div className="flex items-center space-x-2 overflow-x-auto py-2">
@@ -660,7 +720,7 @@ const NavigationBar = ({ activeSection, setActiveSection, isMobile, setShowModal
               key={item.id}
               onClick={() => {
                 setActiveSection(item.id);
-                if (isMobile) {
+                if (opensInModal) {
                   setShowModal(true);
                 }
               }}
@@ -685,7 +745,7 @@ const NavigationBar = ({ activeSection, setActiveSection, isMobile, setShowModal
 );
 
 // Header
-const Header = ({ isProfileOpen, setIsProfileOpen, isMobile }) => (
+const Header = ({ user, onLogout, isProfileOpen, setIsProfileOpen, isMobile }) => (
   <header className="bg-white border-b sticky top-0 z-50">
     <div className="max-w-7xl mx-auto px-6 py-4">
       <div className="flex justify-between items-center">
@@ -701,9 +761,13 @@ const Header = ({ isProfileOpen, setIsProfileOpen, isMobile }) => (
         
         <div className="flex items-center gap-4">
           <div className="relative">
-            <button className="p-2 hover:bg-gray-100 rounded-full relative" aria-label="Notifications">
+            <button
+              disabled
+              title="Pas encore disponible"
+              className="p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed"
+              aria-label="Notifications"
+            >
               <Bell className="w-5 h-5 text-gray-600" />
-              <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-white" />
             </button>
           </div>
           
@@ -715,7 +779,7 @@ const Header = ({ isProfileOpen, setIsProfileOpen, isMobile }) => (
               aria-expanded={isProfileOpen}
             >
               <div className="w-8 h-8 bg-gradient-to-br from-green-500 to-green-600 rounded-full flex items-center justify-center">
-                <span className="text-white font-medium">JD</span>
+                <span className="text-white font-medium">{getInitials(user)}</span>
               </div>
               {/* Sur mobile, on peut cacher la flèche vers le bas */}
               {!isMobile && <ChevronDown className="w-4 h-4 text-gray-600" />}
@@ -724,15 +788,23 @@ const Header = ({ isProfileOpen, setIsProfileOpen, isMobile }) => (
             {isProfileOpen && (
               <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border">
                 <div className="p-4 border-b">
-                  <p className="font-medium">Jean Dupont</p>
-                  <p className="text-sm text-gray-500">j.dupont@company.fr</p>
+                  <p className="font-medium break-words">{getDisplayName(user)}</p>
+                  <p className="text-sm text-gray-500 break-words">{user.email}</p>
                 </div>
                 <div className="py-1">
-                  <button className="flex w-full items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                  <button
+                    disabled
+                    title="Pas encore disponible"
+                    className="flex w-full items-center px-4 py-2 text-sm text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
                     <Settings className="mr-3 h-4 w-4" />
                     Paramètres
                   </button>
-                  <button className="flex w-full items-center px-4 py-2 text-sm text-red-600 hover:bg-red-50">
+                  <button
+                    onClick={onLogout}
+                    disabled={!onLogout}
+                    className="flex w-full items-center px-4 py-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
                     <LogOut className="mr-3 h-4 w-4" />
                     Déconnexion
                   </button>
@@ -746,25 +818,28 @@ const Header = ({ isProfileOpen, setIsProfileOpen, isMobile }) => (
   </header>
 );
 
-const DashboardEntreprise = () => {
+// Sans propriété, le composant est l'aperçu de la page d'accueil : tout y est un exemple.
+const DashboardEntreprise = ({ user = exampleUser, onLogout, usersList, initialSection = 'dashboard' }) => {
   // Détecter le mobile
   const isMobile = window.innerWidth < 768; 
+  // La place manque dans l'aperçu : le contenu s'y ouvre dans une modal. La vraie page l'affiche directement.
+  const opensInModal = isMobile && !usersList;
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [selectedPeriod, setSelectedPeriod] = useState('6m');
-  const [activeSection, setActiveSection] = useState('dashboard');
+  const [activeSection, setActiveSection] = useState(initialSection);
   const [searchTerm, setSearchTerm] = useState('');
 
   // Pour la modal sur mobile
   const [showModal, setShowModal] = useState(false);
-  useEscapeKey(isMobile && showModal, () => setShowModal(false));
+  useEscapeKey(opensInModal && showModal, () => setShowModal(false));
 
-  const renderContent = () => {
+  const renderSection = () => {
     switch (activeSection) {
       case 'dashboard':
         return <DashboardContent selectedPeriod={selectedPeriod} setSelectedPeriod={setSelectedPeriod} />;
       case 'users':
-        return <UsersContent searchTerm={searchTerm} setSearchTerm={setSearchTerm} />;
+        return <UsersContent searchTerm={searchTerm} setSearchTerm={setSearchTerm} usersList={usersList} />;
       case 'fleet-location':
         return <DemoVehicleLocation />;
       case 'trips':
@@ -788,25 +863,40 @@ const DashboardEntreprise = () => {
     }
   };
 
+  const isRealSection = activeSection === 'users' && Boolean(usersList);
+
+  const renderContent = () => (
+    <>
+      {!isRealSection && (
+        <ExampleDataNotice>
+          {usersList
+            ? 'Données d\'exemple : cette partie n\'est pas encore reliée à l\'API.'
+            : undefined}
+        </ExampleDataNotice>
+      )}
+      {renderSection()}
+    </>
+  );
+
   return (
     <div className="min-h-screen bg-gray-50">
-      <Header isProfileOpen={isProfileOpen} setIsProfileOpen={setIsProfileOpen} isMobile={isMobile} />
+      <Header user={user} onLogout={onLogout} isProfileOpen={isProfileOpen} setIsProfileOpen={setIsProfileOpen} isMobile={isMobile} />
       <NavigationBar 
         activeSection={activeSection} 
         setActiveSection={setActiveSection} 
         isMobile={isMobile}
+        opensInModal={opensInModal}
         setShowModal={setShowModal}
       />
 
-      {/* Sur desktop, on affiche le contenu dans la page */}
-      {!isMobile && (
+      {!opensInModal && (
         <main className="max-w-7xl mx-auto px-6 py-8">
           {renderContent()}
         </main>
       )}
 
-      {/* Sur mobile, on utilise une modal pour afficher le contenu au clic sur une icône */}
-      {isMobile && showModal && (
+      {/* Aperçu sur mobile : le contenu s'ouvre dans une modal au clic sur une icône */}
+      {opensInModal && showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black bg-opacity-50" role="presentation" onClick={() => setShowModal(false)} />
           <div className="relative bg-white rounded-lg p-4 w-full max-w-md h-[80vh] overflow-auto">
