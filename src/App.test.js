@@ -56,20 +56,37 @@ test('le lien de confidentialité ouvre la partie données personnelles, sans qu
   scrollIntoView.mockRestore();
 });
 
+const story = () => within(screen.getByRole('region', { name: 'Du trajet au bilan' }));
+
 test('la phrase à trous applique les facteurs de l\'application', async () => {
   renderApp();
-  const amount = () => document.querySelector('#essayer [aria-live]');
-  expect(amount()).toHaveTextContent('86,95 kg de CO₂');
+  const amount = () => document.querySelector('[aria-live="polite"]');
+  expect(amount()).toHaveTextContent('470 km × 0,185 = 86,95 kg de CO₂');
 
   fireEvent.change(screen.getByLabelText('Distance (km)'), { target: { value: '100' } });
   expect(amount()).toHaveTextContent('18,5 kg');
 
-  const demo = within(document.querySelector('#essayer'));
-  await userEvent.click(demo.getByRole('radio', { name: 'Train' }));
-  expect(amount()).toHaveTextContent('8,9 kg');
-  expect(screen.getByText(/100 km × 0,089 kg par kilomètre/)).toBeInTheDocument();
-  await userEvent.click(demo.getByRole('radio', { name: 'Vélo' }));
-  expect(amount()).toHaveTextContent('0 kg');
+  await userEvent.click(story().getByRole('radio', { name: 'Train' }));
+  expect(amount()).toHaveTextContent('100 km × 0,089 = 8,9 kg de CO₂');
+  await userEvent.click(story().getByRole('radio', { name: 'Vélo' }));
+  expect(amount()).toHaveTextContent('= 0 kg');
+
+  // Une distance effacée ne casse rien.
+  fireEvent.change(screen.getByLabelText('Distance (km)'), { target: { value: '' } });
+  expect(amount()).toHaveTextContent('0 km');
+});
+
+test('sans 3D, l\'essai garde le graphique des mois en colonnes à plat', async () => {
+  // jsdom n'a pas de WebGL : on arrive directement à la fin du récit.
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: -10000, height: 800, width: 1280 });
+  renderApp();
+
+  const december = await screen.findByRole('group', { name: 'Choisir un mois' });
+  const lastMonth = () => within(december).getAllByRole('button').at(-1);
+  expect(lastMonth()).toHaveAccessibleName(/119 kg de CO₂$/);
+  await userEvent.click(story().getByRole('radio', { name: 'Vélo' }));
+  expect(lastMonth()).toHaveAccessibleName(/31,82 kg de CO₂$/);
+  vi.restoreAllMocks();
 });
 
 test('l\'accueil ne propose rien qui ne marche pas', () => {
@@ -91,15 +108,15 @@ test('une adresse inconnue affiche une page dédiée qui ramène à l\'accueil',
   expect(screen.getByRole('heading', { level: 1, name: 'Chaque trajet laisse une trace.' })).toBeInTheDocument();
 });
 
-test('le véhicule de l\'animation se choisit sans toucher à l\'essai de saisie', async () => {
+test('l\'animation passe par chaque véhicule au défilement, sans bouton', () => {
   renderApp();
-  const scene = within(screen.getByRole('region', { name: 'Du trajet au bilan' }));
 
-  await userEvent.click(scene.getByRole('radio', { name: 'Avion', hidden: true }));
-
-  expect(scene.getByRole('radio', { name: 'Avion', hidden: true })).toBeChecked();
-  expect(within(document.querySelector('#essayer')).getByRole('radio', { name: 'Voiture' })).toBeChecked();
-  expect(scene.getByText('Trajets d\'exemple')).toBeInTheDocument();
+  ['En voiture', 'En bus', 'En train', 'En avion', 'À vélo', 'À pied'].forEach((start) => {
+    expect(story().getByRole('heading', { name: new RegExp(`^${start}, `) })).toBeInTheDocument();
+  });
+  // Les seuls choix de véhicule sont ceux de l'essai.
+  expect(story().getAllByRole('radio').every(({ name }) => name === 'demo-mode')).toBe(true);
+  expect(story().getByText('Trajet d\'exemple')).toBeInTheDocument();
 });
 
 describe('avec moins de mouvement', () => {
@@ -110,7 +127,7 @@ describe('avec moins de mouvement', () => {
     renderApp();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Chaque trajet laisse une trace.' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Nice – Lyon, en une seule trace.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Toute la trace, d\'un seul regard.' })).toBeInTheDocument();
     expect(document.querySelector('picture img')).toHaveAttribute('alt', '');
   });
 });

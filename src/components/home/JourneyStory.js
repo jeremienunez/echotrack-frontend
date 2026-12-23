@@ -4,28 +4,43 @@ import { ArrowDown } from 'lucide-react';
 import stillImage from '../../assets/scene/route.jpg';
 import stillImageMobile from '../../assets/scene/route-mobile.jpg';
 import { DEMO_MONTHS } from '../../data/demo';
-import { clamp, smooth, span, STOPS, TRIP_KM } from '../../scene3d/curves';
-import { calculateEmissions, formatNumber } from '../../utils/journeys';
+import { clamp, smooth, span, STOPS } from '../../scene3d/curves';
+import { kilometresAt, kilosAt, LEGS, TRIP_KILOS } from '../../scene3d/route';
+import { calculateEmissions, EMISSION_FACTORS, formatNumber } from '../../utils/journeys';
 import { useReducedMotion } from '../../utils/useReducedMotion';
 import { canUse3d } from '../../utils/webgl';
-import ModePicker from '../ModePicker';
+import MonthColumns from '../MonthColumns';
+import TripSentence from '../TripSentence';
 import { buttonClass } from '../ui/Button';
-import { isNight, stateAt, stepAt, STEPS, travelledAt } from './story';
+import { isNight, roadPlace, stateAt, stepAt, STEPS } from './story';
 
 const INTRO_SECONDS = 2.4;
-const SWAP_SECONDS = 0.9;
 const NARROW = 820;
+const DEMO_TRIP = { origin: 'Nice', destination: 'Lyon', distance: '470', travelMode: 'DRIVING' };
 
 const LINES = {
-  trace: 'Plus elle est haute, plus vous polluez.',
-  modes: 'Changez de véhicule, elle change.',
-  carte: 'Nice – Lyon, en une seule trace.',
+  DRIVING: 'En voiture, la trace est haute.',
+  TRANSIT: 'En bus, elle baisse de moitié.',
+  TRAIN: 'En train, elle reste basse.',
+  PLANE: 'En avion, elle s\'envole.',
+  BICYCLING: 'À vélo, elle disparaît.',
+  WALKING: 'À pied, toujours rien.',
+  carte: 'Toute la trace, d\'un seul regard.',
   enroule: 'À l\'arrivée, elle s\'enroule.',
-  mois: 'Et votre mois se lit d\'un coup d\'œil.',
+  mois: 'Et elle rejoint votre mois.',
+  essai: 'À vous d\'essayer.',
 };
 
+// Une ville, une étape vue d'en haut, ou un mois : le style de chaque annotation.
+const LABEL_STYLES = {
+  town: 'rounded-full bg-white px-3 py-1 text-sm text-prune-900',
+  leg: 'flex flex-col items-center text-sm leading-tight text-white sm:text-base',
+  month: 'annotation text-sm text-white sm:text-base',
+};
+const LABELS = [...STOPS.map(() => 'town'), ...LEGS.map(() => 'leg'), ...DEMO_MONTHS.map(() => 'month')];
+
 // Relie le défilement à la scène Three.js. La scène est chargée à part : le texte n'attend pas la 3D.
-const useStory = ({ filmRef, stageRef, canvasRef, labelRefs, kilometresRef, kilosRef, swapRef, isCalm, onStep }) => {
+const useStory = ({ filmRef, stageRef, canvasRef, labelRefs, kilometresRef, kilosRef, tripRef, isCalm, onStep }) => {
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
@@ -38,6 +53,7 @@ const useStory = ({ filmRef, stageRef, canvasRef, labelRefs, kilometresRef, kilo
     let last = 0;
     let shown = null; // avancement affiché, qui rattrape en douceur celui du défilement
     let intro = isCalm ? 1 : 0;
+    let tripKilos = TRIP_KILOS; // la colonne du mois, qui glisse vers le trajet écrit dans l'essai
     let size = { width: 1, height: 1 };
 
     const readScroll = () => {
@@ -53,37 +69,37 @@ const useStory = ({ filmRef, stageRef, canvasRef, labelRefs, kilometresRef, kilo
       const step = stepAt(goal);
       if (isCalm) shown = STEPS[step].still;
       else shown = shown === null ? goal : shown + (goal - shown) * Math.min(1, delta * 7);
-      const swap = swapRef.current;
       intro = Math.min(1, intro + delta / INTRO_SECONDS);
-      swap.progress = isCalm ? 1 : Math.min(1, swap.progress + delta / SWAP_SECONDS);
 
       const state = stateAt(shown, intro);
       onStep(step, isNight(state));
-      const kilometres = Math.round(TRIP_KM * travelledAt(shown));
-      kilometresRef.current.textContent = `${formatNumber(kilometres)} km`;
-      kilosRef.current.textContent = formatNumber(calculateEmissions(kilometres, swap.mode));
+      const place = roadPlace(state);
+      kilometresRef.current.textContent = `${formatNumber(Math.round(kilometresAt(place)))} km`;
+      kilosRef.current.textContent = formatNumber(kilosAt(place), 1);
+
+      const goalKilos = STEPS[step].id === 'essai' ? tripRef.current.kilos : TRIP_KILOS;
+      tripKilos = isCalm ? goalKilos : tripKilos + (goalKilos - tripKilos) * Math.min(1, delta * 5);
 
       if (!scene) return;
       const isNarrow = size.width < NARROW;
       scene.render({
         ...state,
-        mode: swap.mode,
-        previousMode: swap.previousMode,
-        swap: swap.progress,
-        // Sur la carte, tout remonte pour laisser la place au choix du véhicule.
-        shiftX: isNarrow ? 0 : 0.15 - 0.03 * smooth(span(shown, 0.03, 0.12)),
+        tripKilos,
+        shiftX: isNarrow ? 0 : 0.15 - 0.03 * smooth(span(shown, 0.03, 0.12)) + 0.08 * smooth(state.bilan),
         // Sur téléphone, la carte descend sous le chiffre.
-        shiftY: isNarrow ? 0.05 + 0.035 * state.overview * (1 - state.coil) : 0.09 - 0.12 * state.overview * (1 - state.coil) - 0.05 * state.coil,
+        shiftY: isNarrow ? 0.05 + 0.035 * state.overview * (1 - state.coil) : 0.09 - 0.07 * state.overview,
         time: isCalm ? 0 : now / 1000,
       });
-      const showsTowns = shown > 0.04 && shown < 0.64 && (swap.mode !== 'PLANE' || shown > 0.52);
-      scene.labels().forEach(({ name, x, y, isMonth, isVisible }, index) => {
+      const isRiding = state.overview < 0.5;
+      scene.labels().forEach(({ name, kilos, x, y, kind, isVisible }, index) => {
         const label = labelRefs.current[index];
         // Un nom de ville ne passe jamais sur le titre ni sur les chiffres.
-        const isOnText = state.overview < 0.5 && (isNarrow ? y < size.height * 0.37 : y < size.height * 0.48 && x < size.width * 0.45);
-        label.textContent = name;
-        label.style.opacity = isVisible && (isMonth || (showsTowns && !isOnText)) ? 1 : 0;
-        label.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+        const isOnText = isNarrow ? y < size.height * 0.37 : y < size.height * 0.48 && x < size.width * 0.45;
+        const isWanted = kind === 'town' ? isRiding && shown > 0.03 && !isOnText : true;
+        label.firstChild.textContent = name;
+        if (kind !== 'town') label.lastChild.textContent = `${formatNumber(kilos, 0)} kg`;
+        label.style.opacity = isVisible && isWanted ? 1 : 0;
+        label.style.transform = `translate(${x}px, ${y}px) translate(-50%, ${kind === 'month' ? '-100%' : '-50%'})`;
       });
       if (!isCalm && isSeen) wake();
     };
@@ -107,7 +123,8 @@ const useStory = ({ filmRef, stageRef, canvasRef, labelRefs, kilometresRef, kilo
     });
     visibility.observe(stageBox);
     window.addEventListener('scroll', wake, { passive: true });
-    swapRef.current.wake = wake;
+    const trip = tripRef.current;
+    trip.wake = wake;
 
     if (has3d) {
       import('../../scene3d/stage').then(({ createStage }) => {
@@ -121,15 +138,30 @@ const useStory = ({ filmRef, stageRef, canvasRef, labelRefs, kilometresRef, kilo
 
     return () => {
       isGone = true;
+      trip.wake = null;
       cancelAnimationFrame(frame);
       window.removeEventListener('scroll', wake);
       resize.disconnect();
       visibility.disconnect();
       scene?.dispose();
     };
-  }, [filmRef, stageRef, canvasRef, labelRefs, kilometresRef, kilosRef, swapRef, isCalm, onStep]);
+  }, [filmRef, stageRef, canvasRef, labelRefs, kilometresRef, kilosRef, tripRef, isCalm, onStep]);
 
   return isReady;
+};
+
+// Sans 3D, le même graphique en colonnes à plat.
+const FlatMonths = ({ kilos }) => {
+  const [selected, setSelected] = useState(DEMO_MONTHS.length - 1);
+  const months = DEMO_MONTHS.map(({ month, layers }, index) => {
+    const all = index === DEMO_MONTHS.length - 1 ? [...layers, kilos] : layers;
+    return { month, layers: all, emissions: all.reduce((sum, kg) => sum + kg, 0) };
+  });
+  return (
+    <div className="pointer-events-auto absolute inset-x-5 top-44 rounded-[2rem] bg-prune-100 p-4 text-prune-900 sm:bottom-24 sm:left-auto sm:right-10 sm:top-[20vh] sm:w-[34rem]">
+      <MonthColumns months={months} selected={selected} onSelect={setSelected} className="h-52 sm:h-full" />
+    </div>
+  );
 };
 
 const JourneyStory = () => {
@@ -140,27 +172,30 @@ const JourneyStory = () => {
   const labelRefs = useRef([]);
   const kilometresRef = useRef(null);
   const kilosRef = useRef(null);
-  const swapRef = useRef({ mode: 'DRIVING', previousMode: 'DRIVING', progress: 1 });
-  const [mode, setMode] = useState('DRIVING');
   const [place, setPlace] = useState({ step: 0, night: false });
 
   const [onStep] = useState(() => (step, night) => setPlace((previous) => (
     previous.step === step && previous.night === night ? previous : { step, night }
   )));
-  const isReady = useStory({ filmRef, stageRef, canvasRef, labelRefs, kilometresRef, kilosRef, swapRef, isCalm, onStep });
+  const [trip, setTrip] = useState(DEMO_TRIP);
+  const kilos = calculateEmissions(Math.max(0, Number(trip.distance) || 0), trip.travelMode);
+  const tripRef = useRef({ kilos, wake: null });
+  const isReady = useStory({ filmRef, stageRef, canvasRef, labelRefs, kilometresRef, kilosRef, tripRef, isCalm, onStep });
+  const [has3d] = useState(canUse3d);
 
-  const changeMode = (next) => {
-    Object.assign(swapRef.current, { mode: next, previousMode: mode, progress: 0 });
-    swapRef.current.wake?.();
-    setMode(next);
-  };
+  useEffect(() => {
+    tripRef.current.kilos = kilos;
+    tripRef.current.wake?.();
+  }, [kilos]);
 
   const { id } = STEPS[place.step];
   const isHero = place.step === 0;
-  const isRoad = ['trace', 'modes', 'carte'].includes(id);
+  const isTrying = id === 'essai';
+  const isRoad = !['depart', 'enroule', 'mois', 'essai'].includes(id);
 
   return (
-    <section ref={filmRef} aria-label="Du trajet au bilan" className="relative h-[600vh] bg-prune-950">
+    <section ref={filmRef} aria-label="Du trajet au bilan" className="relative h-[850vh] bg-prune-950">
+      <div id="essayer" className="absolute bottom-0 h-screen" />
       <div
         ref={stageRef}
         className={`sticky top-0 h-screen overflow-hidden bg-argile transition-colors duration-500 [height:100svh] ${place.night ? 'sur-prune text-white' : ''}`}
@@ -174,15 +209,23 @@ const JourneyStory = () => {
           className={`absolute inset-0 h-full w-full transition-opacity duration-500 ${isReady ? '' : 'opacity-0'}`}
           aria-hidden="true"
         />
+        {/* La nuit, un voile garde le texte lisible devant les immeubles éclairés. */}
+        <div
+          className={`absolute inset-x-0 top-0 h-3/5 bg-gradient-to-b from-prune-950 to-transparent transition-opacity duration-500 ${
+            place.night && isRoad ? 'opacity-80' : 'opacity-0'
+          }`}
+          aria-hidden="true"
+        />
         <div aria-hidden="true">
-          {[...STOPS, ...DEMO_MONTHS].map((_, index) => (
+          {LABELS.map((kind, index) => (
             <span
               key={index}
               ref={(element) => { labelRefs.current[index] = element; }}
-              className={`pointer-events-none absolute left-0 top-0 whitespace-nowrap font-display text-sm font-semibold opacity-0 transition-opacity duration-300 ${
-                index < STOPS.length ? 'rounded-full bg-white px-3 py-1 text-prune-900' : 'text-white'
-              }`}
-            />
+              className={`pointer-events-none absolute left-0 top-0 whitespace-nowrap font-display font-semibold opacity-0 transition-opacity duration-300 ${LABEL_STYLES[kind]}`}
+            >
+              <span />
+              {kind !== 'town' && <b />}
+            </span>
           ))}
         </div>
 
@@ -217,16 +260,22 @@ const JourneyStory = () => {
             aria-hidden="true"
           />
 
-          <ModePicker
-            name="scene-mode"
-            legend="Véhicule de l'animation"
-            value={mode}
-            onChange={changeMode}
-            className={`absolute inset-x-5 bottom-6 transition duration-500 sm:inset-x-auto sm:bottom-10 sm:right-10 sm:w-[30rem] ${
-              isRoad ? 'pointer-events-auto' : 'invisible translate-y-4 opacity-0'
-            }`}
-          />
-          <p className={`absolute bottom-6 left-5 text-sm transition-opacity sm:left-10 ${id === 'mois' ? '' : 'opacity-0'}`}>Trajets d'exemple</p>
+          {/* L'essai se pose sur le graphique de l'animation : la phrase change la dernière colonne. */}
+          <div className={`absolute inset-x-5 bottom-14 transition duration-500 sm:inset-x-auto sm:bottom-auto sm:left-10 sm:top-[33vh] sm:w-[30rem] ${
+            isTrying ? 'pointer-events-auto' : 'invisible translate-y-4 opacity-0'
+          }`}
+          >
+            <div className="rounded-[2rem] bg-white p-5 text-prune-900 sm:p-8">
+              <TripSentence id="demo" trip={trip} onChange={(values) => setTrip({ ...trip, ...values })} isCompact />
+              <p className="mt-4 text-prune-500" aria-live="polite">
+                {formatNumber(Number(trip.distance) || 0)} km × {formatNumber(EMISSION_FACTORS[trip.travelMode], 3)} ={' '}
+                <strong className="text-prune-900">{formatNumber(kilos)} kg de CO₂</strong>
+              </p>
+            </div>
+          </div>
+          {!has3d && isTrying && <FlatMonths kilos={kilos} />}
+
+          <p className={`absolute bottom-6 left-5 text-sm transition-opacity sm:left-10 ${isHero ? 'opacity-0' : ''}`}>Trajet d'exemple</p>
         </div>
       </div>
     </section>

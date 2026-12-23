@@ -1,12 +1,11 @@
-import { STEPS, stateAt, stepAt, travelledAt } from '../components/home/story';
+import { roadPlace, STEPS, stateAt, stepAt } from '../components/home/story';
 import { DEMO_JOURNEYS, DEMO_MONTHS } from '../data/demo';
 import { calculateEmissions, EMISSION_FACTORS } from '../utils/journeys';
-import {
-  coilHeight, createRibbon, createWinding, fillRibbon, ROAD_LENGTH, roadAt, roundedSection, STOPS, TRIP_KM
-} from './curves';
+import { createRibbon, createWinding, fillRibbon, ROAD_LENGTH, ROAD_START, roadAt, roundedSection, STOPS, TRIP_KM } from './curves';
 import { createMaterials } from './materials';
-import { createSetting } from './settings';
-import { createVehicles } from './vehicles';
+import { altitudeAt, kilometresAt, kilosAt, LEGS, ROAD_STOP, TRACE_END, traceHeightAt, TRIP_KILOS, vehicleAt } from './route';
+import { createSettings } from './settings';
+import { createMorph, createVehicles } from './vehicles';
 
 const RINGS = 420;
 
@@ -29,25 +28,28 @@ test('la route va de Nice à Lyon, sans virage serré', () => {
 });
 
 test('la trace garde sa longueur du début à la fin de l\'enroulement', () => {
-  const wind = createWinding(RINGS);
-  const flat = lengthOf(wind({ t: 0, tall: 0.85, ground: 0, base: 0 }).map((frame) => ({ ...frame })));
+  const { wind } = createWinding(RINGS);
+  const flat = lengthOf(wind({ t: 0, ground: 0, base: 0 }).map((frame) => ({ ...frame })));
 
-  [0.1, 0.4, 0.7, 1].forEach((t) => {
-    expect(lengthOf(wind({ t, tall: 0.85, ground: 0, base: 0 })) / flat).toBeCloseTo(1, 1);
-  });
+  [0.1, 0.4, 0.7, 1].forEach((t) => expect(lengthOf(wind({ t, ground: 0, base: 0 })) / flat).toBeCloseTo(1, 1));
 });
 
-test('la trace part de la route et finit en colonne centrée', () => {
-  const wind = createWinding(RINGS);
-  const [first] = wind({ t: 0, tall: 0.85, ground: 0.06, base: 3 });
-  const start = roadAt(1.4);
+test('la trace part de la route et finit en colonne centrée, chaque tour posé sur le précédent', () => {
+  const { wind, height } = createWinding(RINGS, { to: TRACE_END, heightAt: traceHeightAt });
+  const [first] = wind({ t: 0, ground: 0.06, base: 3 });
+  const start = roadAt(ROAD_START);
   expect(first.x).toBeCloseTo(start.x, 0);
   expect(first.z).toBeCloseTo(start.z, 0);
 
-  const coil = wind({ t: 1, tall: 0.85, ground: 0.06, base: 3 });
+  const coil = wind({ t: 1, ground: 0.06, base: 3 });
   coil.forEach(({ x, z }) => expect(Math.hypot(x, z)).toBeLessThan(2.4));
   expect(coil[0].y).toBeCloseTo(3);
-  expect(coil.at(-1).y + 0.85).toBeCloseTo(3 + coilHeight(0.85), 1);
+
+  const step = (TRACE_END - ROAD_START) / (RINGS - 1);
+  const turn = Math.round((Math.PI * 4) / step);
+  const topAt = (ring) => coil[ring].y + traceHeightAt(ROAD_START + ring * step);
+  for (let ring = turn + 2; ring < RINGS; ring += 1) expect(Math.abs(coil[ring].y - topAt(ring - turn))).toBeLessThan(0.12);
+  expect(Math.max(...coil.map((_, ring) => topAt(ring)))).toBeCloseTo(3 + height, 1);
 });
 
 test('le ruban est fermé aux deux bouts, avec des normales de longueur 1', () => {
@@ -63,19 +65,45 @@ test('le ruban est fermé aux deux bouts, avec des normales de longueur 1', () =
   expect(ribbon.normals.at(-3)).toBe(1);
 });
 
-test('le récit avance dans l\'ordre et finit sur le mois', () => {
+test('le récit passe par tous les modes, dans l\'ordre, et finit sur l\'essai', () => {
   expect(STEPS.map(({ from }) => stepAt(from))).toEqual(STEPS.map((_, index) => index));
-  expect(stepAt(1)).toBe(STEPS.length - 1);
-  // Chaque vue fixe appartient bien à son étape.
+  expect(STEPS.at(stepAt(1)).id).toBe('essai');
+  // Chaque vue fixe appartient bien à son étape, et montre le bon véhicule.
   expect(STEPS.map(({ still }) => stepAt(still))).toEqual(STEPS.map((_, index) => index));
+  LEGS.forEach(({ mode }) => {
+    const { still } = STEPS.find(({ id }) => id === mode);
+    expect(vehicleAt(roadPlace(stateAt(still)))).toEqual({ from: mode, to: mode, t: 1 });
+  });
 
   expect(stateAt(0, 0)).toEqual({ travel: 0, overview: 0, coil: 0, bilan: 0 });
   expect(stateAt(1)).toEqual({ travel: 1, overview: 1, coil: 1, bilan: 1 });
-  expect(travelledAt(0.03)).toBe(0);
-  expect(travelledAt(0.5)).toBe(1);
 });
 
-test('le trajet de l\'animation est le dernier du mois, calculé par l\'application', () => {
+test('les étapes couvrent tout le trajet, avec les facteurs de l\'application', () => {
+  expect(LEGS.map(({ mode }) => mode).sort()).toEqual(Object.keys(EMISSION_FACTORS).sort());
+  expect(LEGS.reduce((total, { distance }) => total + distance, 0)).toBeCloseTo(TRIP_KM);
+  LEGS.forEach(({ mode, distance, kilos }) => expect(kilos).toBeCloseTo(calculateEmissions(distance, mode), 1));
+  expect(kilometresAt(ROAD_STOP)).toBeCloseTo(TRIP_KM);
+  expect(kilosAt(ROAD_START)).toBe(0);
+  expect(TRIP_KILOS).toBeCloseTo(LEGS.reduce((total, { kilos }) => total + kilos, 0));
+});
+
+test('le véhicule se transforme sans saut, et l\'avion est au sol à chaque bout de son étape', () => {
+  LEGS.slice(1).forEach(({ from, mode }, index) => {
+    const middle = vehicleAt(from);
+    expect(middle).toMatchObject({ from: LEGS[index].mode, to: mode });
+    expect(middle.t).toBeCloseTo(0.5);
+    expect(altitudeAt(from)).toBe(0);
+  });
+  for (let s = ROAD_START; s < ROAD_STOP; s += 0.1) {
+    expect(Math.abs(traceHeightAt(s + 0.1) - traceHeightAt(s))).toBeLessThan(0.15);
+    expect(Math.abs(altitudeAt(s + 0.1) - altitudeAt(s))).toBeLessThan(0.06);
+  }
+  const plane = LEGS.find(({ mode }) => mode === 'PLANE');
+  expect(altitudeAt((plane.from + plane.to) / 2)).toBeGreaterThan(2);
+});
+
+test('le trajet de l\'essai est le dernier du mois', () => {
   const last = DEMO_JOURNEYS.at(-1);
   expect([last.distance, last.emissionsCo2]).toEqual([TRIP_KM, calculateEmissions(TRIP_KM, 'DRIVING')]);
   expect(DEMO_MONTHS).toHaveLength(6);
@@ -96,18 +124,29 @@ const checkShapes = (object) => {
   return triangles;
 };
 
-test('chaque mode de transport a son véhicule et son décor', () => {
+test('chaque mode a son véhicule, et toutes les coques se transforment l\'une en l\'autre', () => {
   const materials = createMaterials();
   const vehicles = createVehicles(materials);
   expect(Object.keys(vehicles).sort()).toEqual(Object.keys(EMISSION_FACTORS).sort());
 
-  Object.entries(vehicles).forEach(([mode, { parts, animate }]) => {
-    animate(12.3, 1);
-    parts.forEach(({ object }) => expect(checkShapes(object)).toBeGreaterThan(1000));
-    const layers = createSetting(materials, mode);
-    // Assez de détails pour être beau, assez peu pour un téléphone.
-    const triangles = layers.reduce((total, { group }) => total + checkShapes(group), 0);
-    expect(triangles).toBeGreaterThan(5000);
-    expect(triangles).toBeLessThan(260000);
+  Object.values(vehicles).forEach(({ object, hull, animate }) => {
+    animate(12.3, 1, 0);
+    expect(checkShapes(object)).toBeGreaterThan(1000);
+    expect(hull.attributes.position.count).toBe(vehicles.DRIVING.hull.attributes.position.count);
   });
+
+  const morph = createMorph(vehicles, materials.vehicle);
+  const positionsAt = (t) => {
+    morph.shape('TRAIN', 'PLANE', t);
+    checkShapes(morph.object);
+    return [...morph.object.geometry.attributes.position.array];
+  };
+  expect(positionsAt(0)).toEqual([...vehicles.TRAIN.hull.attributes.position.array]);
+  expect(positionsAt(1)[100]).toBeCloseTo(vehicles.PLANE.hull.attributes.position.array[100]);
+});
+
+test('le décor reste assez léger pour un téléphone', () => {
+  const triangles = checkShapes(createSettings(createMaterials()));
+  expect(triangles).toBeGreaterThan(20000);
+  expect(triangles).toBeLessThan(200000);
 });

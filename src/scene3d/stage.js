@@ -1,5 +1,5 @@
 // src/scene3d/stage.js
-// La scène Three.js : un pays clair et lisse, un véhicule et un décor par mode, et une seule chose en couleur vive, la trace de CO₂.
+// La scène Three.js : un pays clair et lisse, un véhicule qui se transforme en chemin, et une seule chose en couleur vive, la trace de CO₂.
 import {
   AmbientLight, Color, DataTexture, DirectionalLight, Fog, Group, HemisphereLight, LinearFilter, Mesh, MeshBasicMaterial, NeutralToneMapping,
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, SpotLight, SRGBColorSpace, Vector3, WebGLRenderer
@@ -7,32 +7,25 @@ import {
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { PANTONE, PRUNE } from '../theme/colors';
-import { EMISSION_FACTORS } from '../utils/journeys';
-import {
-  coilHeight, createRibbon, createWinding, fillRibbon, lerp, ROAD_LENGTH, ROAD_START, roadAt, roundedSection, smooth, span, STOPS
-} from './curves';
+import { createRibbon, createWinding, fillRibbon, lerp, ROAD_LENGTH, ROAD_START, roadAt, roundedSection, smooth, span, STOPS } from './curves';
 import { createMaterials } from './materials';
-import { createSetting, RUNWAY } from './settings';
+import { altitudeAt, LEGS, ROAD_STOP, TRACE_END, traceHeightAt, TRIP_KILOS, vehicleAt } from './route';
+import { createSettings, QUIET } from './settings';
 import { cylinder, mesh } from './shapes';
-import { createVehicles } from './vehicles';
+import { createMorph, createVehicles } from './vehicles';
 import { beside, createPin, createWorld, toGeometry } from './world';
 
 // Le ciel, du haut vers l'horizon.
-const SKY = [[PANTONE.argile, '#e6e2dc'], ['#9b8891', '#cdbcbf'], ['#1a0d16', '#4c3046']];
+const SKY = [[PANTONE.argile, '#e6e2dc'], ['#9b8891', '#cdbcbf'], ['#1a0d16', PRUNE[800]]];
 const SKY_ROWS = 32;
 
-const FACE = 4.6; // hauteur de la trace pour 1 kg de CO₂ par kilomètre
 const TRACE_WIDTH = 0.5;
 const RINGS = 420;
-const START = ROAD_START;
 const GAP = 6.4; // entre deux colonnes de mois
 const SECTION_STEPS = 4;
+const LEG_SIDE = 8.2; // place des annotations d'étape, vues d'en haut
+const TALLEST = 13; // hauteur au-delà de laquelle le graphique se tasse
 const GROUND = 0.07; // dessus de la chaussée
-
-const heightOf = (mode) => EMISSION_FACTORS[mode] * FACE;
-
-// L'avion roule, décolle après Nice et se pose avant Lyon : part de l'altitude de croisière à chaque point de la route.
-const altitudeAt = (s) => smooth(span(s, RUNWAY - 5, RUNWAY + 9)) * (1 - smooth(span(s, ROAD_LENGTH - RUNWAY - 9, ROAD_LENGTH - RUNWAY + 6)));
 
 // Ombre douce posée sous le véhicule : elle l'ancre au sol.
 const createContactShadow = () => {
@@ -79,9 +72,14 @@ const createChart = (materials, months, kgHeight) => {
 
 const mixVector = (target, from, to, t) => target.copy(from).lerp(to, t);
 
+// Arrive un peu trop loin, puis revient : les pièces du nouveau véhicule se déplient avec du ressort.
+const spring = (t) => 1 + 2.3 * (t - 1) ** 3 + 1.3 * (t - 1) ** 2;
+
 /**
  * Crée la scène dans un canvas. render(state) dessine une image :
- * travel (0 à 1), mode, previousMode, swap (0 à 1), overview, coil, bilan (0 à 1), shiftX et shiftY (décalage du sujet à l'écran), time.
+ * travel (0 à 1), overview, coil, bilan (0 à 1), shiftX et shiftY (décalage du sujet à l'écran), time, zoom,
+ * tripKilos (le trajet posé sur le dernier mois ; par défaut, celui de l'animation).
+ * Le véhicule, le décor et la hauteur de la trace ne dépendent que de travel : tout se rejoue dans les deux sens.
  */
 export const createStage = ({ canvas, context, months, isLight = false }) => {
   const renderer = new WebGLRenderer({ canvas, context, antialias: true, powerPreference: 'high-performance' });
@@ -114,25 +112,17 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
   scene.add(sun, sun.target, sky, glow, beam, beam.target);
 
   const materials = createMaterials();
-  const world = createWorld(materials);
+  const world = createWorld(materials, QUIET);
+  world.add(createSettings(materials));
   scene.add(world);
 
   const vehicles = createVehicles(materials);
-  Object.values(vehicles).forEach(({ parts }) => parts.forEach(({ object }) => world.add(object)));
+  const morph = createMorph(vehicles, materials.vehicle);
   const contact = createContactShadow();
-  world.add(contact);
+  world.add(morph.object, contact);
+  Object.values(vehicles).forEach(({ object, followers }) => world.add(object, ...followers.map((follower) => follower.object)));
 
-  // Le décor d'un mode n'est construit qu'à son premier passage.
-  const settings = {};
-  const settingOf = (mode) => {
-    if (!settings[mode]) {
-      settings[mode] = createSetting(materials, mode);
-      settings[mode].forEach(({ group }) => world.add(group));
-    }
-    return settings[mode];
-  };
-
-  const pins = [[START - 2, 2.2], [ROAD_LENGTH + 2.6, -2.1]].map(([s, side]) => {
+  const pins = [[ROAD_START - 2, 2.2], [ROAD_LENGTH + 2.6, -2.1]].map(([s, side]) => {
     const { x, z } = beside(s, side);
     const pin = createPin(materials);
     pin.position.set(x, 0, z);
@@ -150,14 +140,17 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
   scene.add(trace);
 
   // 1 kg de CO₂ occupe la même hauteur dans la colonne enroulée et dans celles des autres mois.
-  const kgHeight = coilHeight(heightOf('DRIVING')) / (EMISSION_FACTORS.DRIVING * 470);
+  const { wind, height: coilHeight } = createWinding(RINGS, { to: TRACE_END, heightAt: traceHeightAt });
+  const kgHeight = coilHeight / TRIP_KILOS;
   const { chart, columns } = createChart(materials, months, kgHeight);
   scene.add(chart);
   const lastBase = columns.at(-1)?.height ?? 0;
 
-  const wind = createWinding(RINGS);
   const size = { width: 1, height: 1 };
   let showsMonths = false;
+  let showsLegs = false;
+  let tripShown = TRIP_KILOS;
+  let fit = 1; // un très long trajet tasse tout le graphique, pour qu'il reste entier à l'écran
   const [position, target, nextPosition, nextTarget, projected] = Array.from({ length: 5 }, () => new Vector3());
 
   const [zenith, horizon, tone] = [new Color(), new Color(), new Color()];
@@ -173,68 +166,79 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
     scene.fog.color.copy(horizon).lerp(zenith, 0.35);
   };
 
-  const updateTrace = ({ end, tall, lift, coil }) => {
-    trace.visible = tall > 0.02 && end > START + 0.4;
+  // Contours de la trace, un par hauteur : ils servent d'une image à l'autre.
+  const sections = new Map();
+  const sectionOf = (tall) => {
+    const key = Math.round(tall * 200);
+    if (!sections.has(key)) {
+      const height = Math.max(0.005, key / 200);
+      sections.set(key, { points: roundedSection(TRACE_WIDTH, height, 0.16, SECTION_STEPS), middle: height / 2 });
+    }
+    return sections.get(key);
+  };
+
+  const updateTrace = ({ s, coil }) => {
+    const end = Math.min(s + 0.1, TRACE_END);
+    trace.visible = end > ROAD_START + 0.4;
     if (!trace.visible) return;
-    const points = roundedSection(TRACE_WIDTH, tall, 0.16, SECTION_STEPS);
-    const riseAt = (s) => lift * altitudeAt(s);
-    const frames = coil === 0 ? null : wind({ t: coil, tall, ground: GROUND - 0.01, base: lastBase, riseAt });
-    fillRibbon(ribbon, { points, middle: tall / 2 }, (ring) => {
-      const s = lerp(START, end, ring / (RINGS - 1));
-      return coil === 0 ? { ...roadAt(s), y: GROUND - 0.01 + riseAt(s) } : frames[ring];
+    const ground = GROUND - 0.01;
+    const frames = coil === 0 ? null : wind({ t: coil, ground, base: lastBase, riseAt: altitudeAt });
+    const placeOf = (ring) => lerp(ROAD_START, end, ring / (RINGS - 1));
+    fillRibbon(ribbon, (ring) => sectionOf(traceHeightAt(placeOf(ring))), (ring) => {
+      const place = placeOf(ring);
+      return frames ? frames[ring] : { ...roadAt(place), y: ground + altitudeAt(place) };
     });
     traceGeometry.attributes.position.needsUpdate = true;
     traceGeometry.attributes.normal.needsUpdate = true;
   };
 
-  // Part visible d'un mode : l'ancien s'efface d'abord, puis le nouveau arrive.
-  const presenceOf = (key, { mode, previousMode, swap }) => {
-    if (key === mode) return previousMode === mode ? 1 : smooth(span(swap, 0.35, 1));
-    return key === previousMode ? 1 - smooth(span(swap, 0, 0.45)) : 0;
+  // Pose un objet long de length sur la route : il s'aligne sur la corde entre ses deux bouts.
+  const pose = (object, { at, length, height, climb = 0, scale = 1 }) => {
+    const [back, ahead] = [roadAt(at), roadAt(at + Math.max(1.2, length))];
+    object.position.set(back.x, height, back.z);
+    object.rotation.set(0, -Math.atan2(ahead.z - back.z, ahead.x - back.x), climb, 'YZX');
+    object.scale.setScalar(scale);
   };
 
-  const updateSettings = (state) => {
-    [state.previousMode, state.mode].forEach(settingOf);
-    Object.entries(settings).forEach(([key, layers]) => {
-      const presence = presenceOf(key, state);
-      layers.forEach(({ group, rise }) => {
-        group.visible = presence > 0.01;
-        group.scale.y = rise ? 1 : Math.max(0.01, presence);
-        group.position.y = (1 - presence) * rise;
-      });
+  // Transformation : les pièces de l'ancien véhicule rentrent dans la coque, la coque change de forme, les nouvelles pièces sortent.
+  const updateVehicle = ({ s, time, from, to, t, isVisible }) => {
+    const isMorphing = from !== to;
+    const change = isMorphing ? smooth(span(t, 0.18, 0.78)) : 1;
+    const [before, after] = [vehicles[from], vehicles[to]];
+    const blend = (key) => lerp(before[key], after[key], change);
+    const altitude = altitudeAt(s);
+    const climb = Math.atan((altitudeAt(s + 1) - altitudeAt(s - 1)) / 2);
+    const place = {
+      at: s + blend('offset'),
+      length: blend('length'),
+      height: blend('base') + altitude + Math.sin(time * 1.4) * 0.05 * Math.min(1, altitude) + (isMorphing ? Math.sin(t * Math.PI) * 0.4 : 0),
+      climb: climb > 0 ? climb : climb * 0.45,
+    };
+    Object.entries(vehicles).forEach(([mode, { object, details, shell, heart, animate, followers }]) => {
+      const folded = mode === from && isMorphing ? 1 - smooth(span(t, 0.04, 0.58)) : 0;
+      const presence = mode === to ? (isMorphing ? Math.max(0, spring(span(t, 0.42, 0.98))) : 1) : folded;
+      const isShown = isVisible && presence > 0.01 && (mode === from || t > 0.42);
+      object.visible = isShown;
+      followers.forEach((follower) => { follower.object.visible = isShown; });
+      if (!isShown) return;
+      animate(s, time, altitude);
+      shell.visible = !isMorphing;
+      details.scale.setScalar(presence);
+      details.position.copy(heart).multiplyScalar(1 - presence);
+      pose(object, place);
+      followers.forEach(({ object: car, offset, length }) => pose(car, {
+        at: lerp(place.at, s + offset, presence), length, height: vehicles[mode].base, scale: presence,
+      }));
     });
-  };
-
-  const updateVehicles = ({ s, time, visible, ...state }) => {
-    contact.visible = false;
-    Object.entries(vehicles).forEach(([key, { parts, lift, base = GROUND, animate, length, width }]) => {
-      const presence = visible ? presenceOf(key, state) : 0;
-      parts.forEach(({ object }) => { object.visible = presence > 0.01; });
-      if (presence <= 0.01) return;
-      animate(s, time);
-      const reach = Math.max(...parts.map(({ offset, length: own = 0 }) => offset + own));
-      const start = Math.min(s, ROAD_LENGTH + 2.8 - reach); // la rame s'arrête au bout du quai
-      parts.forEach(({ object, offset, length: own = 0 }) => {
-        // Une caisse longue s'aligne sur la corde entre ses deux bouts.
-        const [back, ahead] = [roadAt(start + offset * presence), roadAt(start + offset * presence + (own || 1.6))];
-        const heading = Math.atan2(ahead.z - back.z, ahead.x - back.x);
-        const height = lift * altitudeAt(s);
-        const climb = Math.atan((lift * (altitudeAt(s + 1) - altitudeAt(s - 1))) / 2);
-        const float = lift ? Math.sin(time * 1.4) * 0.06 * altitudeAt(s) : 0;
-        const above = lift ? 0.62 : 0; // l'avion, posé sur la trace qu'il laisse
-        object.position.set(back.x, base + height + float + above + (1 - presence) * 1.2, back.z);
-        object.rotation.set(0, -heading, climb > 0 ? climb : climb * 0.45, 'YZX');
-        object.scale.setScalar(Math.max(0.01, presence));
-      });
-      if (length && key === state.mode) {
-        const { x, z, dx, dz } = roadAt(s + length / 2);
-        contact.visible = true;
-        contact.position.set(x, GROUND + 0.012, z);
-        contact.rotation.y = -Math.atan2(dz, dx);
-        contact.scale.set(length * 1.35, 1, width * 1.7);
-        contact.material.opacity = 0.5 * presence;
-      }
-    });
+    morph.object.visible = isVisible && isMorphing;
+    if (morph.object.visible) {
+      morph.shape(from, to, change);
+      pose(morph.object, place);
+    }
+    contact.visible = isVisible;
+    pose(contact, { at: place.at + place.length / 2, length: 0, height: GROUND + 0.035 });
+    contact.scale.set(place.length * 1.35, 1, blend('width') * 1.7);
+    contact.material.opacity = 0.5 * blend('shade') * (1 - Math.min(1, altitude)) * (isMorphing ? 1 - Math.sin(t * Math.PI) * 0.4 : 1);
   };
 
   const resize = (width, height, dpr) => {
@@ -245,20 +249,17 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
   };
 
   const render = (state) => {
-    const {
-      travel = 0, mode = 'DRIVING', previousMode = mode, swap = 1, overview = 0, coil = 0, bilan = 0, shiftX = 0, shiftY = 0, time = 0, zoom = 1,
-    } = state;
+    const { travel = 0, overview = 0, coil = 0, bilan = 0, shiftX = 0, shiftY = 0, time = 0, zoom = 1, tripKilos = TRIP_KILOS } = state;
     const isNarrow = size.width < size.height;
-    const s = START + travel * (ROAD_LENGTH - START - 1);
-    const change = smooth(swap);
-    const [before, now] = [vehicles[previousMode], vehicles[mode]];
-    const tall = lerp(heightOf(previousMode), heightOf(mode), change);
-    const lift = lerp(before.lift, now.lift, change);
+    const s = lerp(ROAD_START, ROAD_STOP, travel);
+    const { from, to, t } = vehicleAt(s);
+    const change = from === to ? 1 : smooth(t);
+    const [before, now] = [vehicles[from], vehicles[to]];
+    const altitude = altitudeAt(s);
     const dusk = smooth(span(travel, 0.66, 0.94));
 
-    updateTrace({ end: s + 0.1, tall, lift, coil });
-    updateSettings({ mode, previousMode, swap });
-    updateVehicles({ mode, previousMode, swap, s, time, visible: coil < 0.02 });
+    updateTrace({ s, coil });
+    updateVehicle({ s, time, from, to, t, isVisible: coil < 0.02 });
     pins.forEach((pin, index) => {
       pin.position.y = 0.75 + Math.sin(time * 1.8 + index) * 0.08;
       pin.rotation.y = time * 0.5;
@@ -278,6 +279,14 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
       column.scale.y = Math.max(0.01, grow);
     });
 
+    // Le trajet du dernier mois peut changer : sa colonne s'étire, posée sur les autres trajets du mois.
+    tripShown = tripKilos;
+    fit = Math.min(1, TALLEST / (lastBase + tripShown * kgHeight));
+    chart.scale.y = fit;
+    const stretch = coil > 0.999 ? (tripShown / TRIP_KILOS) * fit : 1;
+    trace.scale.y = Math.max(0.002, stretch);
+    trace.position.y = lastBase * fit - lastBase * stretch;
+
     // Lumière : le jour tombe avec la route.
     paintSky(dusk);
     sun.intensity = lerp(2.3, 0.7, dusk);
@@ -287,9 +296,9 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
     materials.window.emissiveIntensity = lerp(0, 1.5, dusk);
     materials.lamp.emissiveIntensity = lerp(0.15, 2.4, dusk);
     materials.trace.emissiveIntensity = lerp(0.1, 0.42, dusk);
-    beam.intensity = lift || coil > 0 ? 0 : dusk * 26;
+    beam.intensity = altitude > 0.1 || coil > 0 ? 0 : dusk * 22;
     if (beam.intensity) {
-      const front = Math.min(s + (now.length || 5.6), ROAD_LENGTH + 2.8);
+      const front = s + now.offset + now.length;
       const [lampAt, aim] = [roadAt(front), roadAt(front + 4)];
       beam.position.set(lampAt.x, 0.62, lampAt.z);
       beam.target.position.set(aim.x, 0, aim.z);
@@ -299,7 +308,7 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
     const center = roadAt(s + lerp(before.center, now.center, change));
     const distance = (lerp(before.view, now.view, change) * (isNarrow ? 1.2 : 1)) / zoom;
     const elevation = lerp(0.42, 0.56, smooth(travel));
-    target.set(center.x, 0.7 + lift * altitudeAt(s) * 0.62, center.z);
+    target.set(center.x, 0.7 + altitude * 0.72, center.z);
     const ground = Math.cos(elevation) * distance;
     // Direction moyenne de la route autour du véhicule : la caméra ne suit pas chaque virage au degré près.
     const [behind, ahead] = [roadAt(s - 7), roadAt(s + 7)];
@@ -310,6 +319,7 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
     let reach = distance * 1.36;
 
     const wide = smooth(overview);
+    showsLegs = overview > 0.85 && coil < 0.03;
     if (wide > 0) {
       const away = isNarrow ? 238 : 154;
       nextTarget.set(0, 0, 1.5);
@@ -331,12 +341,11 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
     showsMonths = bilan > 0.75;
     if (chartView > 0) {
       const middle = -((columns.length - 1) * GAP) / 2;
-      if (isNarrow) nextTarget.set(-6.5, 1.5, 0);
-      else nextTarget.set(middle, 3, 0);
-      nextPosition.set(isNarrow ? 46 : middle + 14, isNarrow ? 36 : 24, isNarrow ? 82 : 68);
+      nextTarget.set(middle + (isNarrow ? 1 : 0), isNarrow ? 0 : 3, 0);
+      nextPosition.set(middle + (isNarrow ? 62 : 18), isNarrow ? 64 : 32, isNarrow ? 156 : 92);
       mixVector(position, position, nextPosition, chartView);
       mixVector(target, target, nextTarget, chartView);
-      reach = lerp(reach, 130, chartView);
+      reach = lerp(reach, isNarrow ? 270 : 160, chartView);
     }
     scene.fog.near = reach * 0.95;
     scene.fog.far = reach * 2.1;
@@ -370,16 +379,25 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
     };
   };
 
+  // kind : town (une ville), leg (une étape et ses kilos, vue d'en haut), month (un mois et son total).
   const labels = () => [
     ...STOPS.map(({ name, s }) => {
       const { x, z } = beside(s, -2.6);
       const { isInside, ...spot } = onScreen(x, 2.5 + world.position.y, z);
       const isNear = position.distanceTo(nextTarget.set(x, 0, z)) < scene.fog.near * 1.15;
-      return { ...spot, name, isMonth: false, isVisible: world.visible && world.position.y > -1 && isInside && isNear };
+      return { ...spot, name, kind: 'town', isVisible: world.visible && world.position.y > -1 && isInside && isNear };
     }),
-    ...months.map(({ month }, index) => {
-      const { isInside, ...spot } = onScreen((index - months.length + 1) * GAP, 0, 3.4);
-      return { ...spot, name: month, isMonth: true, isVisible: chart.visible && showsMonths && isInside };
+    ...LEGS.map(({ label, kilos, from, to }) => {
+      // Du côté intérieur de la courbe, juste à côté de la terre : rien ne passe derrière le texte.
+      const { x, z } = beside((from + to) / 2, LEG_SIDE);
+      const { isInside, ...spot } = onScreen(x, 0, z);
+      return { ...spot, name: label, kilos, kind: 'leg', isVisible: showsLegs && isInside };
+    }),
+    ...months.map(({ month, layers }, index) => {
+      const isLast = index === months.length - 1;
+      const kilos = layers.reduce((sum, kg) => sum + kg, isLast ? tripShown : 0);
+      const { isInside, ...spot } = onScreen((index - months.length + 1) * GAP, kilos * kgHeight * fit + 0.5, 0);
+      return { ...spot, name: month, kilos, kind: 'month', isVisible: chart.visible && showsMonths && isInside };
     }),
   ];
 

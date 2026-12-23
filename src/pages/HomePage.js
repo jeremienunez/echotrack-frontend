@@ -5,11 +5,7 @@ import JourneyStory from '../components/home/JourneyStory';
 import LogoScene from '../components/home/LogoScene';
 import OptionalChatbot from '../components/OptionalChatbot';
 import TermsModal from '../components/TermsModal';
-import TripSentence from '../components/TripSentence';
 import { buttonClass } from '../components/ui/Button';
-import { EMISSION_FACTORS, formatNumber } from '../utils/journeys';
-
-const DEMO_TRIP = { origin: 'Nice', destination: 'Lyon', distance: '470', travelMode: 'DRIVING' };
 
 const Header = () => (
   <header className="absolute inset-x-0 top-0 z-40">
@@ -19,24 +15,6 @@ const Header = () => (
     </div>
   </header>
 );
-
-// Le calcul se lit dans la phrase elle-même : on la modifie, la trace suit.
-const TrySection = () => {
-  const [trip, setTrip] = useState(DEMO_TRIP);
-  const factor = EMISSION_FACTORS[trip.travelMode];
-
-  return (
-    <section id="essayer" className="bg-prune-50">
-      <div className="mx-auto max-w-4xl px-5 py-24 sm:px-10 sm:py-40">
-        <h2 className="mb-6 text-xl text-prune-500">Essayez avec votre dernier trajet.</h2>
-        <TripSentence id="demo" trip={trip} onChange={(values) => setTrip({ ...trip, ...values })} />
-        <p className="mt-6 text-prune-500">
-          Le calcul : {trip.distance || 0} km × {formatNumber(factor, 3)} kg par kilomètre. C'est une estimation, rien n'est enregistré ici.
-        </p>
-      </div>
-    </section>
-  );
-};
 
 const FinalCall = () => (
   <section className="bg-white">
@@ -83,7 +61,6 @@ const HomePage = () => {
       <Header />
       <main>
         <JourneyStory />
-        <TrySection />
         <FinalCall />
       </main>
       <Footer onOpenTerms={setTermsSection} />

@@ -35,6 +35,22 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Annotation d'un graphique : un nom, une valeur, et un trait fin jusqu'au point montré. */
+  .annotation {
+    @apply flex flex-col items-center leading-tight;
+  }
+
+  .annotation > b {
+    @apply font-display font-semibold;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .annotation::after {
+    @apply mt-1 h-4 w-px bg-current opacity-60;
+    content: "";
+  }
+
   /* Un blanc à remplir dans une phrase : le champ prend la largeur de ce qu'on y écrit. */
   .blanc {
     @apply relative inline-grid max-w-full border-b-2 border-prune-300 align-baseline transition-colors focus-within:border-prune-900;

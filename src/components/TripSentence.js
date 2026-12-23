@@ -20,14 +20,15 @@ const Blank = ({ label, value, placeholder, onChange, ...props }) => (
 );
 
 // Un trajet écrit comme une phrase à trous. onChange reçoit le champ modifié : { distance: '470' }.
-const TripSentence = ({ id, trip, onChange }) => {
+// isCompact : la phrase et le mode seulement, en plus petit, quand le résultat se lit ailleurs.
+const TripSentence = ({ id, trip, onChange, isCompact = false }) => {
   const distance = Number(trip.distance);
   const emissions = distance > 0 ? calculateEmissions(distance, trip.travelMode) : null;
   const set = (field) => (value) => onChange({ [field]: value });
 
   return (
     <>
-      <p className="titre text-[2rem] !leading-[1.45] sm:text-5xl sm:!leading-[1.45]">
+      <p className={`titre !leading-[1.45] ${isCompact ? 'text-2xl sm:text-3xl' : 'text-[2rem] sm:text-5xl'}`}>
         De{' '}
         <Blank label="Départ" value={trip.origin} placeholder="Nice" onChange={set('origin')} pattern=".*\S.*" maxLength={255} required />
         {' '}à{' '}
@@ -53,10 +54,10 @@ const TripSentence = ({ id, trip, onChange }) => {
         legend="Mode de transport"
         value={trip.travelMode}
         onChange={set('travelMode')}
-        className="mt-7"
+        className={isCompact ? 'mt-4' : 'mt-7'}
       />
 
-      <div className="mt-8">
+      {!isCompact && <div className="mt-8">
         <p className="chiffre text-4xl sm:text-5xl" aria-live="polite">
           {emissions === null ? <span className="text-prune-300">0 kg</span> : `${formatNumber(emissions)} kg`}
           <span className="font-sans text-base font-normal tracking-normal text-prune-500"> de CO₂</span>
@@ -66,7 +67,7 @@ const TripSentence = ({ id, trip, onChange }) => {
             <TripTrace journey={{ distance, emissionsCo2: emissions }} longest={Math.max(REFERENCE_KM, distance)} />
           )}
         </div>
-      </div>
+      </div>}
     </>
   );
 };

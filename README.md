@@ -17,7 +17,7 @@ Deux couleurs Pantone seulement, définies dans `src/theme/colors.js` :
 
 Les neutres partent de Pantone 11-4201 Cloud Dancer (`#f0eee9`) et de Pantone Warm Gray 1 C (`#d7d2cb`). Les valeurs pour écran sont des équivalences : pour l'impression, se fier au nuancier.
 
-Chaque mode de transport a son véhicule (`src/scene3d/vehicles.js`) et son décor (`src/scene3d/settings.js`), construit au premier passage.
+Le trajet de l'accueil passe par tous les modes de transport (`src/scene3d/route.js`). Au défilement, chaque véhicule (`vehicles.js`) se transforme en le suivant, dans son propre décor (`settings.js`), et la trace change de hauteur. À la fin, le graphique des mois devient un essai : la phrase à trous change la dernière colonne.
 
 La 3D (Three.js) est chargée à part, après le texte. Sans WebGL, une image fixe et des colonnes à plat prennent sa place. Si l'appareil demande moins de mouvement, le récit passe d'une vue fixe à l'autre.
 

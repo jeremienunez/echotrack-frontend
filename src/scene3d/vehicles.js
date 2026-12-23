@@ -1,10 +1,15 @@
 // src/scene3d/vehicles.js
 // Un véhicule par mode de transport. Repère local : l'avant est vers +x, le sol à y = 0, l'arrière à x = 0.
-import { CapsuleGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
+import { CapsuleGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import { assemble, at, both, box, disc, group, lathe, loft, merge, mesh, profile, tube } from './shapes';
 
 const HALF_TURN = Math.PI / 2;
 const TURN = Math.PI * 2;
+
+// Toutes les coques ont le même nombre de points : c'est ce qui permet de passer de l'une à l'autre.
+const createHull = (stations, options, { turn = 0, move = [0, 0] } = {}) => (
+  loft(stations, { ...options, sides: 40, count: 54 }).rotateZ(turn).translate(move[0], move[1], 0)
+);
 
 // Roue avec pneu arrondi, jante à branches et moyeu : elle tourne vraiment.
 const createWheel = (materials, radius, width, spokes = 5) => {
@@ -39,10 +44,10 @@ const arch = (x, radius, width) => new CylinderGeometry(radius, radius, width, 2
 
 const createCar = (materials) => {
   const width = 0.98;
-  const shell = loft([
+  const hull = createHull([
     [0, 0.72, 0.3, 0.5], [0.03, 0.84, 0.22, 0.6], [0.14, 0.94, 0.17, 0.66], [0.6, width, 0.15, 0.665], [1.3, width, 0.15, 0.645],
     [1.7, 0.96, 0.15, 0.6], [2.02, 0.88, 0.17, 0.52], [2.13, 0.74, 0.22, 0.44], [2.16, 0.6, 0.27, 0.39],
-  ], { power: 4.6, top: 0.9, sides: 44 });
+  ], { power: 4.6, top: 0.9 });
   const cabin = [
     [0.1, 0.72, 0.58, 0.63], [0.24, 0.8, 0.56, 0.78], [0.46, 0.84, 0.56, 0.925], [0.76, 0.85, 0.56, 0.965], [1.04, 0.84, 0.56, 0.93],
     [1.32, 0.82, 0.56, 0.8], [1.66, 0.78, 0.54, 0.6],
@@ -57,7 +62,7 @@ const createCar = (materials) => {
     tube([0.17, 0.65, side * 0.37], [0.4, 0.895, side * 0.3], 0.034),
   ]);
   const body = assemble(materials, {
-    vehicle: [shell, roof, pillars, both((side) => [
+    vehicle: [roof, pillars, both((side) => [
       at(box(0.13, 0.085, 0.1, 0.035), [1.35, 0.7, side * 0.5]), // rétroviseurs
     ])],
     glass: [glass],
@@ -79,7 +84,7 @@ const createCar = (materials) => {
     ]),
   });
   const spin = addWheels(body, materials, [[0.48, 0.402], [1.68, 0.402], [0.48, -0.402], [1.68, -0.402]], 0.235, 0.19);
-  return { parts: [{ object: body, offset: 0 }], animate: spin };
+  return { hull, details: body, animate: spin };
 };
 
 const SKIRT = 0.2; // bas de caisse des trains
@@ -93,12 +98,12 @@ const createTrainCar = (materials, { isHead, hasPantograph }) => {
     [1.85, 0.93, SKIRT, 1.17], [2.2, 0.88, SKIRT, 1.02], [2.5, 0.78, SKIRT + 0.01, 0.8], [2.75, 0.62, SKIRT + 0.03, 0.62],
     [2.92, 0.42, SKIRT + 0.07, 0.5], [length, 0.16, SKIRT + 0.13, 0.4],
   ];
-  const hull = isHead
+  const stations = isHead
     ? [[0.03, width, SKIRT, top], [flat, width, SKIRT, top], ...nose]
     : [[0.03, width, SKIRT, top], [length / 2, width, SKIRT, top], [length - 0.03, width, SKIRT, top]];
   const windows = Array.from({ length: isHead ? 3 : 6 }, (_, index) => 0.32 + index * 0.33);
+  const hull = createHull(stations, { power: 5.5, top: 0.86 });
   const parts = {
-    vehicle: [loft(hull, { power: 5.5, top: 0.86, sides: 40 })],
     light: [
       // Filet clair sur toute la longueur, juste au-dessus des bogies.
       ...both((side) => at(box(flat - 0.1, 0.05, 0.02, 0.008, 1), [flat / 2 + 0.02, 0.4, side * (width / 2 - 0.008)])),
@@ -124,30 +129,33 @@ const createTrainCar = (materials, { isHead, hasPantograph }) => {
       at(box(0.05, 0.02, 0.5, 0.008, 1), [0.8, 1.71, 0]),
     ];
   }
-  return assemble(materials, parts);
+  return { hull, details: assemble(materials, parts) };
 };
 
-// Rame articulée, une motrice à chaque bout : chaque caisse suit la courbe pour son compte.
+// Rame articulée, une motrice à chaque bout. La motrice de tête se transforme ; le reste de la rame sort derrière elle.
 const createTrain = (materials) => {
-  const back = group(createTrainCar(materials, { isHead: true }));
-  back.children[0].rotation.y = Math.PI;
-  back.children[0].position.x = 3;
-  const cars = [
-    [back, 0, 3], [createTrainCar(materials, {}), 3, 2.3], [createTrainCar(materials, {}), 5.3, 2.3],
-    [createTrainCar(materials, { isHead: true, hasPantograph: true }), 7.6, 3],
-  ];
-  // La trace passe sous la rame, et s'arrête derrière la première motrice.
-  return { parts: cars.map(([object, offset, length]) => ({ object, offset: offset - 5, length })) };
+  const solid = ({ hull, details }) => group(mesh(hull, materials.vehicle), details);
+  const tail = solid(createTrainCar(materials, { isHead: true }));
+  tail.rotation.y = Math.PI;
+  tail.position.x = 3;
+  return {
+    ...createTrainCar(materials, { isHead: true, hasPantograph: true }),
+    offset: 2.3,
+    followers: [
+      { object: group(tail), offset: -3, length: 3 },
+      { object: solid(createTrainCar(materials, {})), offset: 0, length: 2.3 },
+    ],
+  };
 };
 
 const createBus = (materials) => {
   const [length, width, low, high] = [3.5, 1.02, 0.17, 1.3];
-  const hull = loft([
+  const hull = createHull([
     [0, 0.88, low + 0.06, high - 0.1], [0.05, 0.98, low, high - 0.02], [0.2, width, low, high], [length / 2, width, low, high],
     [length - 0.3, width, low, high], [length - 0.08, 0.98, low, high - 0.04], [length, 0.86, low + 0.07, high - 0.18],
-  ], { power: 7, top: 0.95, sides: 44 });
+  ], { power: 7, top: 0.95 });
   const body = assemble(materials, {
-    vehicle: [hull, at(box(1.1, 0.12, 0.62, 0.05), [0.95, high + 0.03, 0]), at(box(0.7, 0.09, 0.56, 0.04), [2.4, high + 0.02, 0])],
+    vehicle: [at(box(1.1, 0.12, 0.62, 0.05), [0.95, high + 0.03, 0]), at(box(0.7, 0.09, 0.56, 0.04), [2.4, high + 0.02, 0])],
     glass: [
       ...both((side) => [0.42, 0.93, 1.44, 1.95, 2.46].map((x) => at(box(0.45, 0.4, 0.03, 0.035), [x, 0.9, side * (width / 2 - 0.02)], [side * -0.045, 0, 0]))),
       at(box(0.04, 0.62, 0.84, 0.05), [length - 0.012, 0.84, 0], [0, 0, 0.045]),
@@ -174,14 +182,14 @@ const createBus = (materials) => {
     ],
   });
   const spin = addWheels(body, materials, [0.72, 2.6].flatMap((x) => [[x, 0.42], [x, -0.42]]), 0.225, 0.2, 8);
-  return { parts: [{ object: body, offset: 0 }], animate: spin };
+  return { hull, details: body, animate: spin };
 };
 
 const createPlane = (materials) => {
-  const hull = loft([
+  const hull = createHull([
     [0, 0.05, 0.26, 0.32], [0.35, 0.24, 0.1, 0.34], [0.9, 0.5, -0.17, 0.36], [1.5, 0.66, -0.31, 0.36], [2.9, 0.68, -0.32, 0.36],
     [3.4, 0.64, -0.31, 0.34], [3.7, 0.52, -0.27, 0.25], [3.9, 0.34, -0.2, 0.12], [4, 0.1, -0.11, 0],
-  ], { power: 2.15, sides: 40, steps: 7 });
+  ], { power: 2.15 });
   // Voilure en flèche : bord d'attaque arrondi, saumon relevé.
   const wing = (side) => at(
     profile([[0, 0, 0.1], [0.95, 0, 0.1], [0.42, 1.05, 0.3], [-0.42, 2.55, 0.12], [-0.74, 2.55, 0.12], [-0.1, 0.9, 0.3]], 0.085, 0.038),
@@ -203,7 +211,7 @@ const createPlane = (materials) => {
   const blades = Array.from({ length: 10 }, (_, index) => at(box(0.012, 0.115, 0.022, 0.004, 1).translate(0, 0.075, 0), [0, 0, 0], [(index / 10) * TURN, 0.5, 0]));
   const engines = [];
   const body = assemble(materials, {
-    vehicle: [hull, both(wing), both(winglet), fin, both(stabilizer), both((side) => [
+    vehicle: [both(wing), both(winglet), fin, both(stabilizer), both((side) => [
       at(nacelle, [1.92, -0.44, side * 0.98]),
       at(box(0.4, 0.2, 0.05, 0.02), [2.05, -0.27, side * 0.98], [0, 0, -0.35]),
     ])],
@@ -225,10 +233,20 @@ const createPlane = (materials) => {
     engines.push(rotor);
     body.add(rotor);
   });
+  // Train d'atterrissage : il se replie dès que l'avion quitte le sol.
+  const gear = assemble(materials, {
+    metal: [tube([3.25, -0.22, 0], [3.25, -0.52, 0], 0.022), ...both((side) => tube([1.85, -0.2, side * 0.3], [1.85, -0.52, side * 0.32], 0.028))],
+    dark: [at(disc(0.075, 0.09, 18), [3.25, -0.54, 0]), ...both((side) => at(disc(0.09, 0.12, 18), [1.85, -0.525, side * 0.32]))],
+  });
+  body.add(gear);
   return {
-    parts: [{ object: body, offset: 0 }],
-    lift: 3.6,
-    animate: (_, time) => engines.forEach((rotor) => { rotor.rotation.x = time * 9; }),
+    hull,
+    details: body,
+    animate: (_, time, altitude) => {
+      engines.forEach((rotor) => { rotor.rotation.x = time * 9; });
+      gear.scale.y = 1 - Math.min(1, altitude / 0.7);
+      gear.visible = gear.scale.y > 0.05;
+    },
   };
 };
 
@@ -290,10 +308,12 @@ const createBike = (materials) => {
   crankset.position.set(...crank, 0);
 
   const hip = [0.66, 1.03];
+  const hull = createHull(
+    [[0, 0.22, -0.12, 0.13], [0.12, 0.3, -0.14, 0.14], [0.42, 0.36, -0.12, 0.15], [0.56, 0.28, -0.08, 0.13], [0.62, 0.12, -0.03, 0.08]],
+    { power: 2.6 }, { turn: 0.86, move: [hip[0] - 0.04, hip[1] - 0.02] }
+  );
   const torso = assemble(materials, {
     vehicle: [
-      loft([[0, 0.22, -0.12, 0.13], [0.12, 0.3, -0.14, 0.14], [0.42, 0.36, -0.12, 0.15], [0.56, 0.28, -0.08, 0.13], [0.62, 0.12, -0.03, 0.08]], { power: 2.6, sides: 26 })
-        .rotateZ(0.86).translate(hip[0] - 0.04, hip[1] - 0.02, 0),
       // Casque aérodynamique.
       at(new SphereGeometry(0.165, 26, 16, 0, TURN, 0, HALF_TURN * 1.05), [1.2, 1.72, 0], [0, 0, 0.1], [1.22, 0.95, 0.96]),
     ],
@@ -323,7 +343,7 @@ const createBike = (materials) => {
     });
   };
   animate(0);
-  return { parts: [{ object: rider, offset: 0 }], animate };
+  return { hull, details: rider, animate };
 };
 
 const createWalker = (materials) => {
@@ -331,10 +351,12 @@ const createWalker = (materials) => {
   const hip = [0.42, 0.86];
   const shoulder = [0.46, 1.36];
   const walker = group();
+  const hull = createHull(
+    [[0.8, 0.25, -0.13, 0.13], [0.95, 0.3, -0.14, 0.14], [1.25, 0.38, -0.13, 0.14], [1.4, 0.32, -0.1, 0.11], [1.47, 0.14, -0.05, 0.06]],
+    { power: 2.6 }, { turn: HALF_TURN, move: [hip[0], 0] }
+  );
   const torso = assemble(materials, {
     vehicle: [
-      loft([[0.8, 0.25, -0.13, 0.13], [0.95, 0.3, -0.14, 0.14], [1.25, 0.38, -0.13, 0.14], [1.4, 0.32, -0.1, 0.11], [1.47, 0.14, -0.05, 0.06]], { power: 2.6, sides: 26 })
-        .rotateZ(HALF_TURN).translate(hip[0], 0, 0),
       at(new SphereGeometry(0.16, 24, 12, 0, TURN, 0, HALF_TURN), [0.47, 1.69, 0], [0, 0, -0.08]), // casquette
       at(lathe([[0, 0], [0.14, 0], [0.16, 0.012], [0.14, 0.024], [0, 0.026]], 24), [0.58, 1.69, 0], [0, 0, -0.12], [0.9, 1, 0.75]),
     ],
@@ -376,25 +398,44 @@ const createWalker = (materials) => {
         pole.rotation.z = -0.12 + swing * 0.5;
       }
     });
-    torso.position.y = Math.abs(Math.sin((distance / stride) * Math.PI)) * 0.025;
   };
   animate(0.2);
-  return { parts: [{ object: walker, offset: 0 }], animate };
+  return { hull, details: walker, animate };
 };
 
-// parts : [{ object, offset }], offset étant la distance entre le bout de la trace et l'arrière de la pièce.
-// lift : altitude de croisière. view : distance de la caméra. length et width : taille de l'ombre au sol.
+// hull : la coque, seule pièce qui se transforme. details : tout le reste, qui rentre dans la coque puis en ressort.
+// offset : distance entre le bout de la trace et l'arrière. base : hauteur au-dessus du sol. view : distance de la caméra. shade : ombre au sol.
 export const createVehicles = (materials) => {
   const vehicles = {
-    DRIVING: { ...createCar(materials), view: 20, length: 2.16, width: 1 },
-    TRAIN: { ...createTrain(materials), view: 26, center: 0.6, length: 0, width: 1, base: 0.16 },
-    TRANSIT: { ...createBus(materials), view: 22, center: 1.8, length: 3.5, width: 1.05 },
-    PLANE: { ...createPlane(materials), view: 28, center: 2, length: 0, width: 1 },
-    BICYCLING: { ...createBike(materials), view: 14.5, length: 1.8, width: 0.4 },
-    WALKING: { ...createWalker(materials), view: 14.5, center: 0.5, length: 0.8, width: 0.5 },
+    DRIVING: { ...createCar(materials), length: 2.16, width: 1, view: 20 },
+    TRANSIT: { ...createBus(materials), length: 3.5, width: 1.05, view: 22, center: 1.8 },
+    TRAIN: { ...createTrain(materials), length: 3, width: 1, view: 24, base: 0.16 },
+    PLANE: { ...createPlane(materials), length: 4, width: 1, view: 27, center: 2, base: 0.69, shade: 0.6 },
+    BICYCLING: { ...createBike(materials), length: 1.8, width: 0.4, view: 14.5 },
+    WALKING: { ...createWalker(materials), length: 0.8, width: 0.5, view: 14.5, center: 0.5 },
   };
   Object.entries(vehicles).forEach(([mode, vehicle]) => {
-    vehicles[mode] = { lift: 0, center: 1, animate: () => {}, ...vehicle };
+    const { hull, details } = vehicle;
+    hull.computeBoundingBox();
+    const shell = mesh(hull, materials.vehicle);
+    vehicles[mode] = {
+      offset: 0, center: 1, base: 0.07, shade: 1, followers: [], animate: () => {}, ...vehicle, shell, object: group(shell, details), heart: hull.boundingBox.getCenter(new Vector3()),
+    };
   });
   return vehicles;
+};
+
+// Une coque qui passe d'un véhicule à l'autre, point par point. shape(from, to, t) la met en forme.
+export const createMorph = (vehicles, material) => {
+  const geometry = vehicles.DRIVING.hull.clone();
+  const object = mesh(geometry, material);
+  object.frustumCulled = false;
+  const shape = (from, to, t) => {
+    const { array } = geometry.attributes.position;
+    const [start, end] = [from, to].map((mode) => vehicles[mode].hull.attributes.position.array);
+    for (let index = 0; index < array.length; index += 1) array[index] = start[index] + (end[index] - start[index]) * t;
+    geometry.attributes.position.needsUpdate = true;
+    geometry.computeVertexNormals();
+  };
+  return { object, shape };
 };

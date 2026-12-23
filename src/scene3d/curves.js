@@ -121,15 +121,16 @@ export const createRibbon = (rings, sectionSize) => {
   return { rings, sectionSize, positions: new Float32Array(vertices * 3), normals: new Float32Array(vertices * 3), indices };
 };
 
-export const fillRibbon = (ribbon, section, frameAt) => {
+// sectionAt : le contour de chaque anneau, ou un seul contour pour tout le ruban.
+export const fillRibbon = (ribbon, sectionAt, frameAt) => {
   const { rings, sectionSize, positions, normals } = ribbon;
   // facing : 0 sur la longueur, -1 pour la face de départ, 1 pour celle d'arrivée.
-  const write = (row, side, { x, y, z, dx, dz }, [across, up, normalSide, normalUp], facing, isCenter) => {
+  const write = (row, side, { x, y, z, dx, dz }, [across, up, normalSide, normalUp], middle, facing, isCenter) => {
     const [rx, rz] = [-dz, dx]; // la droite du sens de marche
     const at = (row * sectionSize + side) * 3;
     const reach = isCenter ? 0 : across;
     positions[at] = x + rx * reach;
-    positions[at + 1] = y + (isCenter ? section.middle : up);
+    positions[at + 1] = y + (isCenter ? middle : up);
     positions[at + 2] = z + rz * reach;
     normals[at] = facing ? dx * facing : rx * normalSide;
     normals[at + 1] = facing ? 0 : normalUp;
@@ -137,39 +138,48 @@ export const fillRibbon = (ribbon, section, frameAt) => {
   };
   for (let ring = 0; ring < rings; ring += 1) {
     const frame = frameAt(ring);
-    section.points.forEach((point, side) => {
-      write(ring + CAP, side, frame, point, 0, false);
-      if (ring === 0) [true, false].forEach((isCenter, row) => write(row, side, frame, point, -1, isCenter));
-      if (ring === rings - 1) [false, true].forEach((isCenter, row) => write(rings + CAP + row, side, frame, point, 1, isCenter));
+    const { points, middle } = typeof sectionAt === 'function' ? sectionAt(ring) : sectionAt;
+    points.forEach((point, side) => {
+      write(ring + CAP, side, frame, point, middle, 0, false);
+      if (ring === 0) [true, false].forEach((isCenter, row) => write(row, side, frame, point, middle, -1, isCenter));
+      if (ring === rings - 1) [false, true].forEach((isCenter, row) => write(rings + CAP + row, side, frame, point, middle, 1, isCenter));
     });
   }
 };
 
 export const COIL_RADIUS = 2;
-
-export const coilHeight = (tall) => ((ROAD_LENGTH - ROAD_START) / (COIL_RADIUS * Math.PI * 2)) * (tall + 0.03) + tall;
+const SEAM = 0.03; // jour entre deux tours
 
 // Le ruban qui s'enroule : on mélange les courbures de la route et de la colonne, puis on repart de proche en proche.
 // La longueur ne change jamais et la courbe reste lisse à chaque instant, sans pli.
-export const createWinding = (rings) => {
-  const step = (ROAD_LENGTH - ROAD_START) / (rings - 1);
+// to : distance où finit le ruban. heightAt(s) : sa hauteur. Chaque tour se pose exactement sur celui d'en dessous.
+export const createWinding = (rings, { to = ROAD_LENGTH, heightAt = () => 0.85 } = {}) => {
+  const step = (to - ROAD_START) / (rings - 1);
   const headings = new Float32Array(rings);
+  const talls = Float32Array.from({ length: rings }, (_, ring) => heightAt(ROAD_START + ring * step));
+  const climbs = new Float32Array(rings);
+  const turn = (COIL_RADIUS * Math.PI * 2) / step; // nombre d'anneaux par tour
   const center = [0, 0];
+  let height = 0;
   for (let ring = 0; ring < rings; ring += 1) {
     const { x, z, dx, dz } = roadAt(ROAD_START + ring * step);
     const angle = Math.atan2(dz, dx);
-    const turn = ring ? angle - headings[ring - 1] : 0;
-    headings[ring] = ring ? headings[ring - 1] + Math.atan2(Math.sin(turn), Math.cos(turn)) : angle;
+    const bend = ring ? angle - headings[ring - 1] : 0;
+    headings[ring] = ring ? headings[ring - 1] + Math.atan2(Math.sin(bend), Math.cos(bend)) : angle;
     center[0] += x / rings;
     center[1] += z / rings;
+    const below = Math.floor(ring - turn);
+    const topOf = (at) => climbs[at] + talls[at] + SEAM;
+    climbs[ring] = ring < turn + 1 ? (Math.min(ring, turn) / turn) * (talls[0] + SEAM) : lerp(topOf(below), topOf(below + 1), ring - turn - below);
+    height = Math.max(height, climbs[ring] + talls[ring]);
   }
   const middle = Math.floor(rings / 2);
   const frames = Array.from({ length: rings }, () => ({ x: 0, y: 0, z: 0, dx: 1, dz: 0 }));
 
   // t va de 0 (à plat sur la route) à 1 (colonne enroulée, posée à la hauteur base). riseAt(s) : altitude de la trace, pour l'avion.
-  return ({ t, tall, ground, base, riseAt = () => 0 }) => {
+  const wind = ({ t, ground, base, riseAt = () => 0 }) => {
     let [x, z, sumX, sumZ] = [0, 0, 0, 0];
-    const slope = ((tall + 0.03) / (COIL_RADIUS * Math.PI * 2)) * smooth(span(t, 0, 0.35));
+    const stacked = smooth(span(t, 0, 0.35));
     frames.forEach((frame, ring) => {
       const wound = headings[middle] + ((ring - middle) * step) / COIL_RADIUS;
       const heading = lerp(headings[ring], wound, t);
@@ -179,7 +189,7 @@ export const createWinding = (rings) => {
         x += ((before.dx + frame.dx) / 2) * step;
         z += ((before.dz + frame.dz) / 2) * step;
       }
-      Object.assign(frame, { x, z, y: lerp(ground + riseAt(ROAD_START + ring * step), base, smooth(t)) + ring * step * slope });
+      Object.assign(frame, { x, z, y: lerp(ground + riseAt(ROAD_START + ring * step), base, smooth(t)) + climbs[ring] * stacked });
       sumX += x / rings;
       sumZ += z / rings;
     });
@@ -190,4 +200,6 @@ export const createWinding = (rings) => {
     });
     return frames;
   };
+  // height : hauteur de la colonne une fois enroulée.
+  return { wind, height };
 };

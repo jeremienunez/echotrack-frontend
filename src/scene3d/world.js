@@ -55,6 +55,7 @@ export const softStrip = (material, options) => {
   ];
 };
 
+const PART = 14;
 const helper = new Object3D();
 const tint = new Color();
 
@@ -72,9 +73,13 @@ export const scatter = (geometry, material, places, { cast = true, receive = tru
   });
   object.castShadow = cast;
   object.receiveShadow = receive;
-  object.frustumCulled = false;
   return object;
 };
+
+// Une longue série, rangée dans l'ordre de la route : par morceaux, pour ne pas dessiner ceux qui sont hors de l'image.
+const scatterInParts = (geometry, material, places, options) => range(Math.ceil(places.length / PART), (index) => (
+  scatter(geometry, material, places.slice(index * PART, (index + 1) * PART), options)
+));
 
 // Le même objet à plusieurs matières, posé aux mêmes endroits : { clay: géométries, wood: géométries }.
 export const scatterAll = (materials, parts, places, options) => Object.entries(parts)
@@ -134,6 +139,7 @@ export const createPin = (materials) => {
 const RHONE = [STOPS[3].s - 1, ROAD_LENGTH - 9]; // d'Avignon à l'entrée de Lyon
 const RHONE_SIDE = 3.75;
 const FIELDS = [[19, 3.2], [27, 3.3], [RHONE[0] - 5, 3.2], [RHONE[0] + 9, -2.75]]; // [distance, côté]
+const CROPS = 48; // plants par parcelle
 const COAST = 17; // la route longe la mer jusqu'à Fréjus
 
 const createLandmarks = (materials) => {
@@ -210,7 +216,8 @@ const createCity = (materials) => {
   ];
 };
 
-export const createWorld = (materials) => {
+// quiet : les endroits, côté paysage, où rien ne doit pousser.
+export const createWorld = (materials, quiet = []) => {
   const world = new Group();
   world.add(
     ...softStrip(materials.land, { width: LAND_WIDTH, height: 1.7, radius: 0.75, y: -1.7, from: LAND_ENDS[0], to: LAND_ENDS[1] }),
@@ -229,8 +236,8 @@ export const createWorld = (materials) => {
   const isFree = (s, side) => (
     !hills.some((hill) => side < 0 && Math.abs(hill.s - s) < hill.size * 1.8)
     && !landmarks.some(([place, reach]) => side < 0 && Math.abs(place - s) < reach)
-    // Place nette autour des gares et des arrêts.
-    && !(side < 0 && side > -2.9 && STOPS.some((stop) => Math.abs(stop.s + 1.2 - s) < 3.2))
+    // Place nette autour des gares, des arrêts et des tours de contrôle.
+    && !(side < 0 && side > -2.9 && quiet.some((place) => Math.abs(place - s) < 2.9))
     && !FIELDS.some(([place, across]) => Math.abs(place - s) < 2.3 && Math.abs(across - side) < 1.3)
     && !(side > 2.9 && s > RHONE[0] - 1 && s < RHONE[1] + 1)
   );
@@ -241,7 +248,7 @@ export const createWorld = (materials) => {
     const seed = random(index);
     const isNear = index % 3 === 0;
     const side = isNear ? 2.35 + random(index + 40) * 1.8 : -(2.1 + random(index + 40) * 2.2);
-    const spot = { ...beside(s, side), turn: seed * 6 };
+    const spot = { ...beside(s, side), s, turn: seed * 6 };
     if (index % 12 === 4 && isFree(s, isNear ? 3.3 : -3)) {
       houses.push({ ...beside(s, isNear ? 3 : -3.1), scale: 0.95 + seed * 0.35 });
       continue;
@@ -257,13 +264,17 @@ export const createWorld = (materials) => {
     const [along, across] = [(random(hill * 9 + index) - 0.5) * 1.3, (random(hill * 5 + index + 0.3) - 0.35) * 0.9];
     const height = Math.sqrt(Math.max(0, 1 - along ** 2 - across ** 2));
     planted[s / ROAD_LENGTH < 0.5 ? ['cypress', 'round'][index % 2] : 'fir'].push({
-      ...beside(s + along * long, -(4.75 - size * 0.7) + across * wide), y: height * tall - 0.12, scale: 0.36 + random(index + hill) * 0.22, tone: leafTone(index + hill * 4),
+      ...beside(s + along * long, -(4.75 - size * 0.7) + across * wide), s, y: height * tall - 0.12, scale: 0.36 + random(index + hill) * 0.22, tone: leafTone(index + hill * 4),
     });
   }));
   Object.entries(planted).forEach(([kind, places]) => {
     if (!places.length) return;
     const { leaves, wood } = kind === 'palm' ? palm() : TREES[kind];
-    world.add(scatter(merge([leaves]), materials.clay, places), scatter(merge([wood]), materials.wood, places.map(({ tone, ...place }) => place)));
+    places.sort((one, other) => one.s - other.s);
+    world.add(
+      ...scatterInParts(merge([leaves]), materials.clay, places),
+      ...scatterInParts(merge([wood]), materials.wood, places.map(({ tone, ...place }) => place))
+    );
   });
 
   // Champs en rangs sur leur parcelle, côté caméra comme au loin.
@@ -281,7 +292,7 @@ export const createWorld = (materials) => {
   world.add(
     scatter(new SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), materials.land, hills),
     scatter(box(3.3, 0.03, 1.5, 0.014, 1), materials.soil, plots, { cast: false }),
-    scatter(new SphereGeometry(0.5, 8, 5), materials.clay, crops),
+    ...FIELDS.map((_, field) => scatter(new SphereGeometry(0.5, 8, 5), materials.clay, crops.slice(field * CROPS, (field + 1) * CROPS))),
     ...scatterAll(materials, house(), houses),
     ...scatterAll(materials, {
       wood: [at(new SphereGeometry(0.5, 20, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), [0, 0.12, 0], [0, 0, 0], [1, 0.32, 0.34])],

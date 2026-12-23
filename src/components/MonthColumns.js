@@ -5,52 +5,63 @@ import { canUse3d } from '../utils/webgl';
 
 const GROW_SECONDS = 1.1;
 
-// Dessine les colonnes en 3D, et ne travaille que pendant une animation.
-const useColumns3d = ({ canvasRef, months, selected, isCalm }) => {
+// Dessine les colonnes en 3D, et ne travaille que pendant une animation. La même scène sert tant que le nombre de mois ne change pas.
+const useColumns3d = ({ canvasRef, valueRefs, months, selected, isCalm }) => {
   const [isFlat, setIsFlat] = useState(() => !canUse3d());
-  const selectedRef = useRef(selected);
+  const count = months.length;
+  const signature = JSON.stringify(months.map(({ layers }) => ({ layers })));
+  const wanted = useRef({ selected, signature });
   const wakeRef = useRef(() => {});
-  const signature = JSON.stringify(months.map(({ layers }) => layers));
 
   useEffect(() => {
-    selectedRef.current = selected;
+    wanted.current = { selected, signature };
     wakeRef.current();
-  }, [selected]);
+  }, [selected, signature]);
 
   useEffect(() => {
     if (isFlat) return undefined;
     const canvas = canvasRef.current;
-    const layers = JSON.parse(signature);
     let isGone = false;
     let scene = null;
     let frame = 0;
     let started = null;
     let last = 0;
     let observer = null;
-    const heats = layers.map((_, index) => (index === selectedRef.current ? 1 : 0));
+    let drawn = null;
+    const heats = Array.from({ length: count }, (_, index) => (index === wanted.current.selected ? 1 : 0));
 
     const paint = (now) => {
       started ??= now;
       const delta = Math.min(0.05, (now - last) / 1000);
       last = now;
+      if (drawn !== wanted.current.signature) {
+        drawn = wanted.current.signature;
+        scene.setMonths(JSON.parse(drawn));
+      }
       const grow = isCalm ? 1 : Math.min(1, (now - started) / 1000 / GROW_SECONDS);
       let isMoving = grow < 1;
       heats.forEach((heat, index) => {
-        const goal = index === selectedRef.current ? 1 : 0;
+        const goal = index === wanted.current.selected ? 1 : 0;
         const next = isCalm || Math.abs(goal - heat) < 0.01 ? goal : heat + (goal - heat) * Math.min(1, delta * 10);
         heats[index] = next;
         if (next !== goal) isMoving = true;
       });
-      scene.render({ grow, heats });
+      if (scene.render({ grow, heats, ease: isCalm ? 1 : Math.min(1, delta * 9) })) isMoving = true;
+      scene.tops().forEach((top, index) => {
+        const value = valueRefs.current[index];
+        if (value) value.style.transform = `translateY(${top}px) translateY(-100%)`;
+      });
       frame = isMoving ? requestAnimationFrame(paint) : 0;
     };
     const wake = () => {
       if (!frame && scene && !isGone) frame = requestAnimationFrame(paint);
     };
+    const goFlat = () => { if (!isGone) setIsFlat(true); };
+    canvas.addEventListener('webglcontextlost', goFlat);
 
     import('../scene3d/months').then(({ createMonths }) => {
       if (isGone) return;
-      scene = createMonths({ canvas, months: layers.map((kilos) => ({ layers: kilos })) });
+      scene = createMonths({ canvas, count });
       const fit = () => {
         const { width, height } = canvas.getBoundingClientRect();
         if (!width || !height) return;
@@ -61,25 +72,27 @@ const useColumns3d = ({ canvasRef, months, selected, isCalm }) => {
       observer.observe(canvas);
       wakeRef.current = wake;
       fit();
-    }).catch(() => setIsFlat(true));
+    }).catch(goFlat);
 
     return () => {
       isGone = true;
       wakeRef.current = () => {};
+      canvas.removeEventListener('webglcontextlost', goFlat);
       cancelAnimationFrame(frame);
       observer?.disconnect();
       scene?.dispose();
     };
-  }, [canvasRef, signature, isCalm, isFlat]);
+  }, [canvasRef, valueRefs, count, isCalm, isFlat]);
 
   return isFlat;
 };
 
-// months : [{ month, emissions, layers }], du plus ancien au plus récent. Toucher une colonne choisit son mois.
+// months : [{ month, emissions, layers }], du plus ancien au plus récent. Chaque colonne porte sa valeur, en kg. Toucher une colonne choisit son mois.
 const MonthColumns = ({ months, selected, onSelect, className = 'h-72' }) => {
   const canvasRef = useRef(null);
+  const valueRefs = useRef([]);
   const isCalm = useReducedMotion();
-  const isFlat = useColumns3d({ canvasRef, months, selected, isCalm });
+  const isFlat = useColumns3d({ canvasRef, valueRefs, months, selected, isCalm });
   const peak = Math.max(1, ...months.map(({ emissions }) => emissions));
 
   return (
@@ -93,12 +106,21 @@ const MonthColumns = ({ months, selected, onSelect, className = 'h-72' }) => {
             aria-pressed={selected === index}
             aria-label={`${month} : ${formatTotal(emissions)} kg de CO₂`}
             onClick={() => onSelect(index)}
-            className="group flex min-w-0 flex-1 flex-col items-center justify-end rounded-2xl"
+            className="group relative flex min-w-0 flex-1 flex-col items-center justify-end rounded-2xl"
           >
+            <span
+              ref={(element) => { valueRefs.current[index] = element; }}
+              className={`chiffre whitespace-nowrap pb-2 text-sm transition-colors sm:text-base ${isFlat ? '' : 'absolute inset-x-0 top-0 text-center'} ${
+                selected === index ? 'text-prune-900' : 'text-prune-500'
+              }`}
+              aria-hidden="true"
+            >
+              {formatNumber(emissions, 0)}
+            </span>
             {isFlat && (
               <span
                 className={`mb-3 w-3/5 rounded-xl transition-colors ${selected === index ? 'bg-trace-500' : 'bg-white'}`}
-                style={{ height: `${Math.max(3, (emissions / peak) * 72)}%` }}
+                style={{ height: `${Math.max(3, (emissions / peak) * 66)}%` }}
               />
             )}
             <span className={`rounded-full px-2.5 py-1 text-sm transition-colors sm:text-base ${

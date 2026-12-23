@@ -17,6 +17,7 @@ export const PRUNE = {
   400: '#97868f',
   500: '#6e5a69',
   700: '#5b3b53',
+  800: '#4c3046', // le ciel de nuit, à l'horizon
   900: PANTONE.prune,
   950: '#24131f',
 };

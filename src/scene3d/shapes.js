@@ -113,13 +113,21 @@ const createTrack = (places, values) => {
 /**
  * Volume galbé le long de x, donné par ses coupes : [x, largeur, bas, haut].
  * power : 2 pour une coupe ronde, 4 et plus pour une coupe carrée aux coins doux. top : largeur du haut par rapport au bas.
+ * count : nombre total de coupes, réparties entre les stations. Deux volumes de même count et sides se transforment l'un en l'autre.
  */
-export const loft = (stations, { power = 4, top = 1, sides = 36, steps = 6 } = {}) => {
+export const loft = (stations, { power = 4, top = 1, sides = 36, steps = 6, count } = {}) => {
   const places = stations.map(([x]) => x);
   const tracks = [1, 2, 3].map((axis) => createTrack(places, stations.map((station) => station[axis])));
   const rings = [];
-  for (let index = 0; index < stations.length - 1; index += 1) {
-    for (let step = 0; step < steps; step += 1) rings.push([index, step / steps]);
+  if (count) {
+    for (let ring = 0; ring < count - 1; ring += 1) {
+      const place = (ring / (count - 1)) * (stations.length - 1);
+      rings.push([Math.floor(place), place % 1]);
+    }
+  } else {
+    for (let index = 0; index < stations.length - 1; index += 1) {
+      for (let step = 0; step < steps; step += 1) rings.push([index, step / steps]);
+    }
   }
   rings.push([stations.length - 2, 1]);
   const positions = [];
