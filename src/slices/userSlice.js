@@ -7,7 +7,7 @@ export const fetchUserData = createAsyncThunk(
   'user/fetchUserData',
   async (_, thunkAPI) => {
     try {
-      const response = await api.get('/user/data'); // Remplacez par votre endpoint réel
+      const response = await api.get('/users/profile');
       return response.data;
     } catch (error) {
       const message = error.response?.data?.message || error.message || 'Erreur lors de la récupération des données utilisateur';

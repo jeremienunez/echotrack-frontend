@@ -6,9 +6,9 @@ import salesforceImage from '../pages/imagebank/salesforce.jpeg';
 import slackImage from '../pages/imagebank/slack.jpeg';
 import FleetPerformanceChart from '../components/FleetPerformanceChart';
 import { useNavigate } from 'react-router-dom';
-import { ToastContainer } from 'react-toastify';
 import { motion } from 'framer-motion';
 import TermsModal from '../components/TermsModal';
+import { handleContactSubmit, handleNewsletterSubmit } from '../utils/unavailableForms';
 import Chatbot from '../components/Chatbot';
 
 import { 
@@ -115,8 +115,8 @@ const HomePage = () => {
   
   const handleConnexion = () => navigate('/connexion');
   const handleInscription = () => navigate('/inscription');
-  const handleContact = () => navigate('/contact');
-  const [isTermsModalOpen, setIsTermsModalOpen] = useState(false);
+  const handleContact = () => scrollToSection('contact');
+  const [termsSection, setTermsSection] = useState(null);
 
   const scrollToSection = (id) => {
     const element = document.getElementById(id);
@@ -132,7 +132,6 @@ const HomePage = () => {
 
   return (
     <Layout>
-      <ToastContainer />
       <StatsDashboard fleetCount={247} co2Reduction={2450} />
 
       <header className="fixed w-full top-0 left-0 z-50 bg-white backdrop-blur-sm bg-opacity-80 border-b border-gray-200">
@@ -513,13 +512,7 @@ const HomePage = () => {
               <p className="text-xl text-gray-600">Nous sommes là pour répondre à vos questions</p>
             </div>
 
-            <form onSubmit={(e) => {
-              e.preventDefault();
-              // Demo submission
-              setTimeout(() => {
-                alert('Message envoyé avec succès (Demo)');
-              }, 1000);
-            }} className="space-y-6">
+            <form onSubmit={handleContactSubmit} className="space-y-6">
               <div className="relative">
                 <Mail className="w-5 h-5 absolute left-3 top-3.5 text-gray-400" />
                 <input
@@ -566,13 +559,7 @@ const HomePage = () => {
             <h3 className="text-2xl font-bold text-gray-900 mb-4">Restez Informé</h3>
             <p className="text-gray-600 mb-6">Abonnez-vous à notre newsletter pour recevoir nos dernières actualités</p>
             
-            <form onSubmit={(e) => {
-              e.preventDefault();
-              // Demo submission
-              setTimeout(() => {
-                alert('Inscription réussie (Demo)');
-              }, 1000);
-            }} className="flex gap-3">
+            <form onSubmit={handleNewsletterSubmit} className="flex gap-3">
               <input
                 type="email"
                 placeholder="Votre adresse email"
@@ -636,14 +623,14 @@ const HomePage = () => {
 
           <div className="flex justify-center space-x-4">
             <button 
-              onClick={() => navigate('/privacy')}
+              onClick={() => setTermsSection('donnees-personnelles')}
               className="hover:text-white transition-colors"
             >
               Politique de Confidentialité
             </button>
             <span>|</span>
             <button
-              onClick={() => setIsTermsModalOpen(true)}
+              onClick={() => setTermsSection('introduction')}
               className="hover:text-white transition-colors"
             >
               Conditions d'Utilisation
@@ -652,8 +639,9 @@ const HomePage = () => {
         </div>
       </footer>
       <TermsModal 
-        isOpen={isTermsModalOpen}
-        onClose={() => setIsTermsModalOpen(false)}
+        isOpen={termsSection !== null}
+        section={termsSection}
+        onClose={() => setTermsSection(null)}
       />
       <Chatbot />
     </Layout>

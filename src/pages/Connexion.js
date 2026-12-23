@@ -1,11 +1,13 @@
 import React, { useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import styled from 'styled-components';
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import * as Yup from 'yup';
 import { toast } from 'react-toastify';
 import { useDispatch, useSelector } from 'react-redux';
-import { loginUser } from '../slices/authSlice';
+import {
+  clearError, loginUser, selectAuthError, selectAuthLoading, selectAuthNotice
+} from '../slices/authSlice';
 import { FaGoogle, FaApple, FaMicrosoft } from 'react-icons/fa';
 import Chatbot from '../components/Chatbot';
 
@@ -148,6 +150,11 @@ const SocialButton = styled.button`
   }};
   }
 
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
   svg {
     margin-right: 12px;
     font-size: 1.25rem;
@@ -180,8 +187,13 @@ const Divider = styled.div`
   }
 `;
 
-const ForgotPassword = styled(Link)`
+const ForgotPassword = styled.button`
   display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
   text-align: right;
   color: #16a34a;
   font-size: 1rem;
@@ -213,19 +225,15 @@ const Text = styled.p`
 
 const Login = () => {
   const dispatch = useDispatch();
-  const navigate = useNavigate();
-  const { user, loading, error } = useSelector((state) => state.auth);
+  const location = useLocation();
+  const loading = useSelector(selectAuthLoading);
+  const error = useSelector(selectAuthError);
+  const notice = useSelector(selectAuthNotice);
 
+  // PublicRoute envoie un utilisateur connecté vers son tableau de bord.
   useEffect(() => {
-    if (user) {  // Un utilisateur est connecté
-      const userRole = user.token ? JSON.parse(atob(user.token.split('.')[1])).role : null;
-      if (userRole === 'USER') {
-        navigate('/dashboard-utilisateur');
-      } else if (userRole === 'ADMIN') {
-        navigate('/dashboard-entreprise');
-      }
-    }
-  }, [user, navigate]);
+    dispatch(clearError());
+  }, [dispatch]);
 
   const validationSchema = Yup.object({
     email: Yup.string()
@@ -237,18 +245,16 @@ const Login = () => {
   });
 
   const initialValues = {
-    email: '',
+    email: location.state?.email ?? '',
     password: '',
   };
 
-  const onSubmit = async (values, { setSubmitting, resetForm }) => {
+  const onSubmit = async (values, { setSubmitting }) => {
     try {
       await dispatch(loginUser(values)).unwrap();
       toast.success('Connexion réussie !');
-      resetForm();
-    } catch (err) {
-      toast.error(err.message || 'Erreur lors de la connexion. Veuillez réessayer.');
-    } finally {
+    } catch {
+      // Le message d'erreur est affiché sous le formulaire (state.auth.error).
       setSubmitting(false);
     }
   };
@@ -258,6 +264,7 @@ const Login = () => {
       <Container>
         <FormContainer>
           <Title>Connexion</Title>
+          {notice && <ErrorText role="status">{notice}</ErrorText>}
           <Formik
             initialValues={initialValues}
             validationSchema={validationSchema}
@@ -266,16 +273,21 @@ const Login = () => {
             {({ isSubmitting }) => (
               <Form>
                 <Label htmlFor="email">Email</Label>
-                <Input type="email" id="email" name="email" placeholder="jeremienunez@gmail.com" />
+                <Input type="email" id="email" name="email" placeholder="votre@email.com" />
                 <ErrorMessage name="email" component={ErrorText} />
 
                 <Label htmlFor="password">Mot de passe</Label>
                 <Input type="password" id="password" name="password" placeholder="Mot de passe" />
                 <ErrorMessage name="password" component={ErrorText} />
 
-                <ForgotPassword to="/mot-de-passe-oublie">
+                <ForgotPassword
+                  type="button"
+                  onClick={() => toast.info('La réinitialisation du mot de passe n\'est pas encore disponible.')}
+                >
                   Mot de passe oublié ?
                 </ForgotPassword>
+
+                {error && <ErrorText role="alert">{error}</ErrorText>}
 
                 <Button type="submit" disabled={isSubmitting || loading}>
                   {isSubmitting || loading ? 'Connexion en cours...' : 'Continuer'}
@@ -289,34 +301,35 @@ const Login = () => {
           </Text>
 
           <Divider>
-            <span>ou</span>
+            <span>ou, bientôt disponible</span>
           </Divider>
 
-          <SocialButton 
-            variant="google" 
-            onClick={() => toast.info('Connexion avec Google en cours...')}
+          <SocialButton
+            type="button"
+            variant="google"
+            disabled
           >
             <FaGoogle />
             Continuer avec Google
           </SocialButton>
 
-          <SocialButton 
-            variant="microsoft" 
-            onClick={() => toast.info('Connexion avec Microsoft en cours...')}
+          <SocialButton
+            type="button"
+            variant="microsoft"
+            disabled
           >
             <FaMicrosoft />
             Continuer avec Microsoft Account
           </SocialButton>
 
-          <SocialButton 
-            variant="apple" 
-            onClick={() => toast.info('Connexion avec Apple en cours...')}
+          <SocialButton
+            type="button"
+            variant="apple"
+            disabled
           >
             <FaApple />
             Continuer avec Apple
           </SocialButton>
-
-          {error && <ErrorText>{error}</ErrorText>}
         </FormContainer>
       </Container>
       <Chatbot />

@@ -5,7 +5,7 @@ import { Formik, Form, Field, ErrorMessage } from 'formik';
 import * as Yup from 'yup';
 import { toast } from 'react-toastify';
 import { useDispatch, useSelector } from 'react-redux';
-import { registerUser } from '../slices/authSlice';
+import { clearError, registerUser, selectAuthError, selectAuthLoading } from '../slices/authSlice';
 import { FaGoogle, FaMicrosoft } from 'react-icons/fa';
 
 const Container = styled.div`
@@ -122,6 +122,11 @@ const SocialButton = styled.button`
     background-color: ${props => props.variant === 'google' ? '#D93025' : '#0078D4'};
   }
 
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
   svg {
     margin-right: 12px;
     font-size: 1.25rem;
@@ -175,13 +180,12 @@ const Text = styled.p`
 const Inscription = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { user, loading, error } = useSelector((state) => state.auth);
+  const loading = useSelector(selectAuthLoading);
+  const error = useSelector(selectAuthError);
 
   useEffect(() => {
-    if (user) {
-      navigate('/dashboard-utilisateur');
-    }
-  }, [user, navigate]);
+    dispatch(clearError());
+  }, [dispatch]);
 
   const validationSchema = Yup.object({
     username: Yup.string()
@@ -209,18 +213,15 @@ const Inscription = () => {
     confirmPassword: ''
   };
 
-  const onSubmit = async (values, { setSubmitting, resetForm }) => {
+  const onSubmit = async (values, { setSubmitting }) => {
     const { confirmPassword, ...registerData } = values;
-    registerData.role = 'USER'; // Set default role
-    registerData.provider = 'LOCAL'; // Set default provider
 
     try {
       await dispatch(registerUser(registerData)).unwrap();
       toast.success('Inscription réussie ! Vous pouvez maintenant vous connecter.');
-      resetForm();
-    } catch (err) {
-      toast.error(err.message || 'Erreur lors de l\'inscription. Veuillez réessayer.');
-    } finally {
+      navigate('/connexion', { state: { email: registerData.email } });
+    } catch {
+      // Le message d'erreur est affiché sous le formulaire (state.auth.error).
       setSubmitting(false);
     }
   };
@@ -272,6 +273,8 @@ const Inscription = () => {
               />
               <ErrorMessage name="confirmPassword" component={ErrorText} />
 
+              {error && <ErrorText role="alert">{error}</ErrorText>}
+
               <Button type="submit" disabled={isSubmitting || loading}>
                 {isSubmitting || loading ? 'Inscription en cours...' : 'Créer un compte'}
               </Button>
@@ -280,30 +283,30 @@ const Inscription = () => {
         </Formik>
 
         <Text>
-          Déjà inscrit ?<Link to="/">Se connecter</Link>
+          Déjà inscrit ?<Link to="/connexion">Se connecter</Link>
         </Text>
 
         <Divider>
-          <span>ou</span>
+          <span>ou, bientôt disponible</span>
         </Divider>
 
-        <SocialButton 
-          variant="google" 
-          onClick={() => toast.info('Inscription avec Google en cours...')}
+        <SocialButton
+          type="button"
+          variant="google"
+          disabled
         >
           <FaGoogle />
           Continuer avec Google
         </SocialButton>
 
-        <SocialButton 
-          variant="microsoft" 
-          onClick={() => toast.info('Inscription avec Microsoft en cours...')}
+        <SocialButton
+          type="button"
+          variant="microsoft"
+          disabled
         >
           <FaMicrosoft />
           Continuer avec Microsoft Account
         </SocialButton>
-
-        {error && <ErrorText>{error}</ErrorText>}
       </FormContainer>
     </Container>
   );

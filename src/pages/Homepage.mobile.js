@@ -1,7 +1,6 @@
 // Core React and library imports
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ToastContainer } from 'react-toastify';
 import { motion } from 'framer-motion';
 
 // Image imports
@@ -13,6 +12,7 @@ import slackImage from '../pages/imagebank/slack.jpeg';
 
 // Component imports
 import TermsModal from '../components/TermsModal';
+import { handleContactSubmit, handleNewsletterSubmit } from '../utils/unavailableForms';
 import { useEscapeKey } from '../utils/useEscapeKey';
 import {
   Layout,
@@ -183,7 +183,7 @@ const HomePage = () => {
   const [isDashboardUser, setIsDashboardUser] = useState(true);
   const [currentSection, setCurrentSection] = useState('accueil');
   const navigate = useNavigate();
-  const [isTermsModalOpen, setIsTermsModalOpen] = useState(false);
+  const [termsSection, setTermsSection] = useState(null);
   
   // État pour gérer la visibilité du modal
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -192,7 +192,7 @@ const HomePage = () => {
   // Fonction de navigation
   const handleConnexion = () => navigate('/connexion');
   const handleInscription = () => navigate('/inscription');
-  const handleContact = () => navigate('/contact');
+  const handleContact = () => scrollToSection('contact');
 
   // Fonction pour scroller vers une section spécifique
   const scrollToSection = (id) => {
@@ -245,7 +245,6 @@ const HomePage = () => {
 
   return (
     <Layout>
-      <ToastContainer />
       <StatsDashboard fleetCount={247} co2Reduction={2450} />
 
       {/* Header */}
@@ -743,13 +742,7 @@ const HomePage = () => {
               <p className="text-lg text-white">Nous sommes là pour répondre à vos questions</p>
             </div>
 
-            <form onSubmit={(e) => {
-              e.preventDefault();
-              // Démonstration
-              setTimeout(() => {
-                alert('Message envoyé avec succès (Demo)');
-              }, 1000);
-            }} className="space-y-6">
+            <form onSubmit={handleContactSubmit} className="space-y-6">
               <div className="relative">
                 <Envelope size={16} weight="regular" className="w-4 h-4 absolute left-3 top-3.5 text-gray-400" />
                 <input
@@ -797,13 +790,7 @@ const HomePage = () => {
             <h3 className="text-xl font-bold text-gray-900 mb-3">Restez Informé</h3>
             <p className="text-gray-600 mb-5">Abonnez-vous à notre newsletter pour recevoir nos dernières actualités</p>
             
-            <form onSubmit={(e) => {
-              e.preventDefault();
-              // Démonstration
-              setTimeout(() => {
-                alert('Inscription réussie (Demo)');
-              }, 1000);
-            }} className="flex flex-col sm:flex-row gap-2">
+            <form onSubmit={handleNewsletterSubmit} className="flex flex-col sm:flex-row gap-2">
               <input
                 type="email"
                 placeholder="Votre adresse email"
@@ -868,14 +855,14 @@ const HomePage = () => {
 
           <div className="flex justify-center space-x-3">
             <button 
-              onClick={() => handleButtonClick(() => navigate('/privacy'))}
+              onClick={() => handleButtonClick(() => setTermsSection('donnees-personnelles'))}
               className="hover:text-white transition-colors text-xs"
             >
               Politique de Confidentialité
             </button>
             <span>|</span>
             <button
-              onClick={() => handleButtonClick(() => setIsTermsModalOpen(true))}
+              onClick={() => handleButtonClick(() => setTermsSection('introduction'))}
               className="hover:text-white transition-colors text-xs"
             >
               Conditions d'Utilisation
@@ -893,8 +880,9 @@ const HomePage = () => {
 
       {/* Modale des Conditions d'Utilisation */}
       <TermsModal 
-        isOpen={isTermsModalOpen}
-        onClose={() => setIsTermsModalOpen(false)}
+        isOpen={termsSection !== null}
+        section={termsSection}
+        onClose={() => setTermsSection(null)}
       />
 
       {/* Modale du Tableau de Bord */}

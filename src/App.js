@@ -10,10 +10,12 @@ import DashboardUtilisateur from './pages/DashboardUtilisateur';
 import DashboardEntreprise from './pages/DashboardEntreprise';
 import HomePage from './pages/HomePage'; 
 import HomePageMobile from './pages/Homepage.mobile';
+import NotFound from './pages/NotFound';
 
 import ProtectedRoute from './components/ProtectedRoute';
 import PublicRoute from './components/PublicRoute';
-import { logout } from './slices/authSlice';
+import { logout, selectUser } from './slices/authSlice';
+import { DASHBOARD_ENTREPRISE, DASHBOARD_UTILISATEUR, dashboardPathFor } from './utils/routes';
 
 import 'react-toastify/dist/ReactToastify.css';
 
@@ -98,7 +100,7 @@ const NavLinks = styled.div`
 `;
 
 const NavLinkStyled = styled(Link)`
-  color: white;
+  color: #15803d; /* La barre est claire : du blanc y serait illisible */
   text-decoration: none;
   font-weight: 600;
   padding: 0.5rem 0.75rem;
@@ -171,7 +173,7 @@ const LogoutButton = styled.button`
 
 function App() {
   const dispatch = useDispatch();
-  const user = useSelector((state) => state.auth.user);
+  const user = useSelector(selectUser);
 
   const handleLogout = () => {
     dispatch(logout());
@@ -188,16 +190,9 @@ function App() {
         </Logo>
         
         <NavLinks>
-          {user.role === 'USER' && (
-            <NavLinkStyled to="/dashboard-utilisateur">
-              Dashboard Utilisateur
-            </NavLinkStyled>
-          )}
-          {user.role === 'ADMIN' && (
-            <NavLinkStyled to="/dashboard-entreprise">
-              Dashboard Entreprise
-            </NavLinkStyled>
-          )}
+          <NavLinkStyled to={dashboardPathFor(user.role)}>
+            {user.role === 'ADMIN' ? 'Dashboard Entreprise' : 'Dashboard Utilisateur'}
+          </NavLinkStyled>
         </NavLinks>
         <LogoutButton 
           onClick={handleLogout}
@@ -256,7 +251,7 @@ function App() {
 
         {/* Routes protégées */}
         <Route
-          path="/dashboard-utilisateur"
+          path={DASHBOARD_UTILISATEUR}
           element={
             <ProtectedRoute requiredRole="USER">
               <DashboardUtilisateur />
@@ -264,7 +259,7 @@ function App() {
           }
         />
         <Route
-          path="/dashboard-entreprise"
+          path={DASHBOARD_ENTREPRISE}
           element={
             <ProtectedRoute requiredRole="ADMIN">
               <DashboardEntreprise />
@@ -272,15 +267,8 @@ function App() {
           }
         />
 
-        {/* Route par défaut */}
-        <Route 
-          path="*" 
-          element={
-            <PublicRoute>
-              {isMobile ? <HomePageMobile /> : <HomePage />}
-            </PublicRoute>
-          } 
-        />
+        {/* Adresse inconnue */}
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </Router>
   );

@@ -19,7 +19,6 @@ const DashboardUtilisateur = () => {
   const [showAddTripModal, setShowAddTripModal] = useState(false);
   const [showFindRouteModal, setShowFindRouteModal] = useState(false);
   const [showTripOverviewModal, setShowTripOverviewModal] = useState(false); // Nouvel état pour TripOverviewModal
-  console.log("DashboardUtilisateur est monté");
 
   const [trips, setTrips] = useState([
     {
