@@ -25,7 +25,7 @@ const createProfile = (overrides = {}) => ({
   ...overrides,
 });
 
-const statistic = (label) => screen.getByText(label).nextSibling;
+const statistic = (label) => screen.getByText(label, { selector: 'p' }).nextSibling;
 
 const fillTrip = async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Ajouter un trajet' }));
@@ -183,4 +183,83 @@ test('une réponse arrivée après la déconnexion n\'est pas gardée', async ()
   await waitFor(() => expect(store.getState().user.loading).toBe(false));
   await new Promise((resolve) => { setTimeout(resolve, 20); });
   expect(store.getState().user.data).toBeNull();
+});
+
+const CAR = { id: 'v1', brand: 'Peugeot', model: '208', year: 2020, licensePlate: 'AB-123-CD' };
+
+const openVehicles = async (routes) => {
+  const calls = installFakeApi({ 'GET /users/profile': reply(200, createProfile({ vehicles: [CAR] })), ...routes });
+  logInAs();
+  renderApp('/dashboard-utilisateur');
+  await screen.findByText('Nice → Cannes');
+  await userEvent.click(screen.getByRole('button', { name: 'Gérer Mes Véhicules' }));
+  return { calls, dialog: screen.getByRole('dialog', { name: 'Mes Véhicules' }) };
+};
+
+const fillVehicle = async () => {
+  await userEvent.type(screen.getByLabelText('Marque'), 'Renault');
+  await userEvent.type(screen.getByLabelText('Modèle'), 'Zoé');
+  await userEvent.type(screen.getByLabelText('Année'), '2022');
+  await userEvent.click(screen.getByRole('button', { name: 'Ajouter le véhicule' }));
+};
+
+test('ajoute un véhicule, sans envoyer l\'immatriculation laissée vide', async () => {
+  const { calls, dialog } = await openVehicles({
+    'POST /vehicles': ({ body }) => reply(201, { id: 'v2', ...body }),
+  });
+  expect(within(dialog).getByText('2020 · AB-123-CD')).toBeInTheDocument();
+
+  await fillVehicle();
+
+  expect(await within(dialog).findByText('Renault Zoé')).toBeInTheDocument();
+  expect(calls.at(-1).body).toEqual({ brand: 'Renault', model: 'Zoé', year: 2022 });
+  expect(statistic('Mes Véhicules')).toHaveTextContent('2');
+  expect(screen.getByLabelText('Marque')).toHaveValue('');
+});
+
+test('garde la saisie quand le véhicule est refusé', async () => {
+  const { dialog } = await openVehicles({
+    'POST /vehicles': replyError(400, [{ field: 'year', message: 'Année refusée.' }]),
+  });
+
+  await fillVehicle();
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Année refusée.');
+  expect(screen.getByLabelText('Marque')).toHaveValue('Renault');
+});
+
+test('ne supprime un véhicule qu\'après confirmation', async () => {
+  const { calls, dialog } = await openVehicles({ 'DELETE /vehicles/v1': reply(200, '') });
+
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Supprimer Peugeot 208' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+  expect(calls.some(({ key }) => key.startsWith('DELETE'))).toBe(false);
+
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Supprimer Peugeot 208' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: /confirmer la suppression/i }));
+
+  expect(await within(dialog).findByText('Aucun véhicule pour le moment.')).toBeInTheDocument();
+  expect(calls.at(-1).key).toBe('DELETE /vehicles/v1');
+});
+
+test('supprime un trajet depuis la vue d\'ensemble', async () => {
+  installFakeApi({
+    'GET /users/profile': reply(200, createProfile()),
+    'DELETE /journeys/j1': reply(200, { message: 'Journey deleted successfully' }),
+    'DELETE /journeys/j2': replyError(500, 'Internal server error'),
+  });
+  logInAs();
+  renderApp('/dashboard-utilisateur');
+  await screen.findByText('Nice → Cannes');
+  await userEvent.click(screen.getByRole('button', { name: 'Voir tous les trajets' }));
+
+  await userEvent.click(screen.getByRole('button', { name: 'Supprimer le trajet Nice – Cannes' }));
+  await userEvent.click(screen.getByRole('button', { name: /confirmer la suppression/i }));
+  expect(await screen.findByText('Trajet supprimé.')).toBeInTheDocument();
+  expect(screen.queryByText('Nice → Cannes')).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Supprimer le trajet Antibes – Biot' }));
+  await userEvent.click(screen.getByRole('button', { name: /confirmer la suppression/i }));
+  expect(await screen.findByText('Le trajet n\'a pas pu être supprimé. Veuillez réessayer.')).toBeInTheDocument();
+  expect(screen.getByText('Antibes → Biot')).toBeInTheDocument();
 });

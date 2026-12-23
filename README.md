@@ -38,13 +38,13 @@ Toute variable `REACT_APP_*` est écrite en clair dans le JavaScript envoyé au 
 | Partie | État |
 | --- | --- |
 | Inscription, connexion, déconnexion, session expirée | Relié à l'API |
-| Tableau de bord utilisateur : profil, véhicules (nombre), trajets, émissions, ajout d'un trajet | Relié à l'API |
+| Tableau de bord utilisateur : profil, trajets, émissions, véhicules (ajouter, supprimer) | Relié à l'API |
 | Tableau de bord entreprise (rôle `ADMIN`) : liste des utilisateurs | Relié à l'API, en lecture seule |
 | Tableau de bord entreprise : les autres sections | Données d'exemple, signalées à l'écran |
 | Aperçus de la page d'accueil | Données d'exemple, signalées à l'écran |
 | Mot de passe oublié, connexion Google, Microsoft et Apple, contact, newsletter, paramètres, notifications | Pas encore disponible, l'interface le dit |
 
-Routes de l'API utilisées : `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/users/profile`, `POST /api/journeys`, `GET /api/admin/users`.
+Routes de l'API utilisées : `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/users/profile`, `POST` et `DELETE /api/journeys`, `POST` et `DELETE /api/vehicles`, `GET /api/admin/users`.
 
 Les émissions d'un trajet sont estimées à partir de la distance saisie et d'un facteur fixe par mode de transport (`src/utils/journeys.js`). L'API n'enregistre pas le mode de transport.
 

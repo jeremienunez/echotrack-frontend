@@ -21,6 +21,8 @@ export const getApiErrorMessage = (error, fallback = 'Une erreur est survenue. V
     if (error.response.status === 403) {
       return 'Vous n\'avez pas les droits nécessaires pour cette action.';
     }
+    // Une panne du serveur répond « Internal server error » : notre texte dit mieux ce qui a échoué.
+    if (error.response.status >= 500) return fallback;
     return readApiMessage(error.response.data?.message) || fallback;
   }
   if (error?.request) {

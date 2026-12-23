@@ -14,12 +14,14 @@ import {
 import { AddTripModal } from '../components/Modals/AddTripModal';
 import { FindRouteModal } from '../components/Modals/FindRouteModal';
 import { TripOverviewModal } from '../components/Modals/TripOverviewModal';
+import { VehiclesModal } from '../components/Modals/VehiclesModal';
 import Chatbot from '../components/Chatbot';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Button } from '../components/ui/Button';
 import { logout, selectUser } from '../slices/authSlice';
 import {
-  addJourney, fetchUserData, selectUserData, selectUserError, selectUserLoading
+  addJourney, addVehicle, fetchUserData, removeJourney, removeVehicle,
+  selectUserData, selectUserError, selectUserLoading
 } from '../slices/userSlice';
 import {
   countThisMonth, emissionsByMonth, formatNumber, monthlyReduction, sortByMostRecent, totalEmissions
@@ -42,6 +44,7 @@ const DashboardUtilisateur = () => {
   const [showAddTripModal, setShowAddTripModal] = useState(false);
   const [showFindRouteModal, setShowFindRouteModal] = useState(false);
   const [showTripOverviewModal, setShowTripOverviewModal] = useState(false);
+  const [showVehiclesModal, setShowVehiclesModal] = useState(false);
 
   useEffect(() => {
     dispatch(fetchUserData());
@@ -94,6 +97,15 @@ const DashboardUtilisateur = () => {
     toast.success('Trajet enregistré.');
   };
 
+  const handleDeleteTrip = async (id) => {
+    try {
+      await dispatch(removeJourney(id)).unwrap();
+      toast.success('Trajet supprimé.');
+    } catch (reason) {
+      toast.error(reason);
+    }
+  };
+
   const navigationMenu = (
     <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-4 border-t pt-4">
       <button 
@@ -116,6 +128,14 @@ const DashboardUtilisateur = () => {
       >
         <History className="w-4 h-4" />
         Vue d'Ensemble des Trajets
+      </button>
+      <button 
+        onClick={() => setShowVehiclesModal(true)}
+        disabled={!profile}
+        className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        <Car className="w-4 h-4" />
+        Gérer Mes Véhicules
       </button>
       <button
         disabled
@@ -324,6 +344,15 @@ const DashboardUtilisateur = () => {
         isOpen={showTripOverviewModal}
         onClose={() => setShowTripOverviewModal(false)}
         trips={journeys}
+        onDeleteTrip={handleDeleteTrip}
+      />
+
+      <VehiclesModal
+        isOpen={showVehiclesModal}
+        onClose={() => setShowVehiclesModal(false)}
+        vehicles={profile?.vehicles ?? []}
+        onAdd={(vehicle) => dispatch(addVehicle(vehicle)).unwrap()}
+        onRemove={(id) => dispatch(removeVehicle(id)).unwrap()}
       />
 
       <Chatbot />
