@@ -1,33 +1,24 @@
 import React from 'react';
 import { cn } from './utils';
 
-export const Button = React.forwardRef(({
-  className,
-  variant = 'default',
-  children,
-  ...props
-}, ref) => {
-  const variants = {
-    default: "bg-green-600 text-white hover:bg-green-700",
-    secondary: "bg-gray-100 text-gray-900 hover:bg-gray-200",
-    ghost: "text-gray-600 hover:bg-gray-100"
-  };
+const VARIANTS = {
+  default: 'bg-brand-700 text-white hover:bg-brand-800',
+  secondary: 'border border-gray-300 bg-white text-gray-900 hover:bg-gray-50',
+  ghost: 'text-brand-700 hover:bg-brand-50',
+};
 
-  return (
-    <button
-      ref={ref}
-      className={cn(
-        "inline-flex items-center justify-center rounded-md",
-        "text-sm font-medium transition-colors",
-        "px-4 py-2 disabled:opacity-50",
-        variants[variant],
-        className
-      )}
-      {...props}
-    >
-      {children}
-    </button>
-  );
-});
+export const buttonClass = (variant = 'default', className) => cn(
+  'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5',
+  'text-sm font-semibold transition-colors',
+  'disabled:cursor-not-allowed disabled:opacity-50',
+  VARIANTS[variant],
+  className
+);
+
+export const Button = React.forwardRef(({ className, variant, children, ...props }, ref) => (
+  <button ref={ref} className={buttonClass(variant, className)} {...props}>
+    {children}
+  </button>
+));
 
 Button.displayName = 'Button';

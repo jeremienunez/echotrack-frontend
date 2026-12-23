@@ -27,6 +27,12 @@ const userService = {
     await api.delete(`/journeys/${id}`);
   },
 
+  // GET /api/admin/stats (ADMIN) répond { users, vehicles, journeys, monthly, topUsers }.
+  async fetchStats() {
+    const { data } = await api.get('/admin/stats');
+    return data;
+  },
+
   // GET /api/admin/users (ADMIN) répond { users, total, page, totalPages }.
   async fetchUsers({ page, limit }) {
     const { data } = await api.get('/admin/users', { params: { page, limit } });

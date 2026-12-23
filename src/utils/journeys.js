@@ -41,20 +41,22 @@ export const totalEmissions = sumEmissions;
 
 export const countThisMonth = (journeys, now = new Date()) => journeysOfMonth(journeys, now).length;
 
-// Baisse des émissions par rapport au mois précédent, en %. null quand il n'y a rien à comparer.
-export const monthlyReduction = (journeys, now = new Date()) => {
+// Évolution des émissions par rapport au mois précédent, en % (négative quand elles baissent). null quand il n'y a rien à comparer.
+export const monthlyChange = (journeys, now = new Date()) => {
   const previous = sumEmissions(journeysOfMonth(journeys, now, 1));
   if (previous === 0) return null;
   const current = sumEmissions(journeysOfMonth(journeys, now));
-  return ((previous - current) / previous) * 100;
+  return ((current - previous) / previous) * 100;
 };
+
+export const formatMonth = (date) => date.toLocaleDateString('fr-FR', { month: 'short' });
 
 export const emissionsByMonth = (journeys, now = new Date(), months = 6) =>
   Array.from({ length: months }, (_, index) => {
     const offset = months - 1 - index;
     const date = new Date(now.getFullYear(), now.getMonth() - offset, 1);
     return {
-      month: date.toLocaleDateString('fr-FR', { month: 'short' }),
+      month: formatMonth(date),
       emissions: sumEmissions(journeysOfMonth(journeys, now, offset)),
     };
   });
@@ -63,6 +65,9 @@ export const sortByMostRecent = (journeys) =>
   [...journeys].sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
 
 export const formatNumber = (value) => value.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+
+// Pour un total : au-delà de 100 kg, les décimales n'apprennent rien.
+export const formatTotal = (value) => formatNumber(value >= 100 ? Math.round(value) : value);
 
 export const formatDuration = (minutes) => {
   const total = Math.round(minutes);

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Leaf, AlertCircle } from 'lucide-react';
-import { Input } from '../ui/input';
+import { fieldClass, Input } from '../ui/input';
 import { Button } from '../ui/Button';
 import {
   Dialog,
@@ -79,9 +79,9 @@ export const AddTripModal = ({ isOpen, onClose, onAddTrip }) => {
       <form onSubmit={handleSubmit}>
         <DialogContent className="max-h-[80vh] overflow-y-auto px-1">
           <DialogHeader>
-            <DialogTitle id={TITLE_ID} className="text-2xl font-bold">Ajouter un Trajet</DialogTitle>
+            <DialogTitle id={TITLE_ID}>Ajouter un trajet</DialogTitle>
             <DialogDescription>
-              Remplissez les informations ci-dessous pour ajouter un trajet et calculer son impact environnemental.
+              L'estimation de CO₂ s'affiche dès que la distance est remplie.
             </DialogDescription>
           </DialogHeader>
 
@@ -157,13 +157,13 @@ export const AddTripModal = ({ isOpen, onClose, onAddTrip }) => {
               />
             </div>
             <div>
-              <label htmlFor="trip-mode" className="block text-sm font-medium mb-1">Mode de Transport</label>
+              <label htmlFor="trip-mode" className="block text-sm font-medium mb-1">Mode de transport</label>
               <select
                 id="trip-mode"
                 name="travelMode"
                 value={form.travelMode}
                 onChange={handleChange}
-                className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
+                className={fieldClass}
               >
                 {TRAVEL_MODES.map(({ value, label }) => (
                   <option key={value} value={value}>{label}</option>
@@ -175,10 +175,10 @@ export const AddTripModal = ({ isOpen, onClose, onAddTrip }) => {
           {emissions !== null && (
             <div className="mt-6 p-4 bg-gray-50 rounded-lg">
               <div className="flex items-center gap-2">
-                <Leaf className="w-5 h-5 text-orange-600" />
+                <Leaf className="w-5 h-5 text-brand-700" />
                 <span className="text-sm font-medium">Émissions estimées</span>
               </div>
-              <p className="mt-1 text-2xl font-bold">{formatNumber(emissions)} kg CO₂</p>
+              <p className="mt-1 text-xl font-bold">{formatNumber(emissions)} kg CO₂</p>
             </div>
           )}
 

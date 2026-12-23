@@ -2,18 +2,27 @@
 @import 'tailwindcss/components';
 @import 'tailwindcss/utilities';
 
-:root {
-  --primary-color: #1E90FF;
-  --secondary-color-1: #32CD32;
-  --secondary-color-2: #FFA500;
-  --neutral-light: #F5F5F5;
-  --neutral-dark: #333333;
+@layer base {
+  body {
+    @apply bg-white font-sans text-gray-900 antialiased;
+  }
+
+  th,
+  td {
+    @apply p-0;
+  }
+
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-brand-600;
+  }
 }
 
-body {
-  font-family: 'Open Sans', sans-serif;
-  background-color: var(--neutral-light);
-  color: var(--neutral-dark);
-  margin: 0;
-  padding: 0;
+:root {
+  --toastify-font-family: inherit;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }

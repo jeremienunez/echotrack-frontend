@@ -1,5 +1,5 @@
 import {
-  calculateEmissions, countThisMonth, emissionsByMonth, formatDuration, monthlyReduction, sortByMostRecent, totalEmissions
+  calculateEmissions, countThisMonth, emissionsByMonth, formatDuration, formatTotal, monthlyChange, sortByMostRecent, totalEmissions
 } from './journeys';
 
 const NOW = new Date(2026, 0, 15, 12);
@@ -27,11 +27,11 @@ test('ne compte que les trajets du mois de la même année', () => {
 });
 
 test('compare janvier à décembre de l\'année précédente', () => {
-  expect(monthlyReduction(journeys, NOW)).toBe(25);
+  expect(monthlyChange(journeys, NOW)).toBe(-25);
 });
 
 test('ne compare rien quand le mois précédent est vide', () => {
-  expect(monthlyReduction([journeys[0]], NOW)).toBeNull();
+  expect(monthlyChange([journeys[0]], NOW)).toBeNull();
 });
 
 test('regroupe les émissions des six derniers mois, mois vides compris', () => {
@@ -39,6 +39,11 @@ test('regroupe les émissions des six derniers mois, mois vides compris', () => 
   expect(months.map(({ emissions }) => emissions)).toEqual([0, 0, 0, 0, 8, 6]);
   expect(months[0].month).toMatch(/^août/);
   expect(months[5].month).toMatch(/^janv/);
+});
+
+test('un total garde ses décimales seulement sous 100 kg', () => {
+  expect(formatTotal(5.55)).toBe('5,55');
+  expect(formatTotal(476.89)).toBe('477');
 });
 
 test('additionne sans erreur d\'arrondi', () => {

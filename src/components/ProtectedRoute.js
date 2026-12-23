@@ -18,11 +18,7 @@ const ProtectedRoute = ({ children, requiredRole }) => {
     return <Navigate to={dashboardPath} replace />;
   }
 
-  return (
-    <div className="min-h-screen bg-gray-100">
-      {children}
-    </div>
-  );
+  return children;
 };
 
 export default ProtectedRoute;

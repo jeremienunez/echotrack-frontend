@@ -3,35 +3,98 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
-import { 
-  LineChart, XAxis, YAxis, CartesianGrid, Tooltip, Legend, 
-  ResponsiveContainer, Line 
-} from 'recharts';
-import { 
-  AlertCircle, Bell, ChevronDown, Settings, LogOut, Car, Leaf, Target, 
-  Calendar, PlusCircle, Map, History, Search, Train
-} from 'lucide-react';
+import { AlertCircle, Car, Map, Plus } from 'lucide-react';
+import DashboardLayout from '../components/DashboardLayout';
+import EmissionsChart from '../components/EmissionsChart';
+import Panel from '../components/Panel';
+import StatGrid from '../components/StatGrid';
 import { AddTripModal } from '../components/Modals/AddTripModal';
 import { FindRouteModal } from '../components/Modals/FindRouteModal';
 import { TripOverviewModal } from '../components/Modals/TripOverviewModal';
 import { VehiclesModal } from '../components/Modals/VehiclesModal';
-import Chatbot from '../components/Chatbot';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Button } from '../components/ui/Button';
+import { formatDate } from '../components/ui/utils';
 import { logout, selectUser } from '../slices/authSlice';
 import {
   addJourney, addVehicle, fetchUserData, removeJourney, removeVehicle,
   selectUserData, selectUserError, selectUserLoading
 } from '../slices/userSlice';
 import {
-  countThisMonth, emissionsByMonth, formatNumber, monthlyReduction, sortByMostRecent, totalEmissions
+  countThisMonth, emissionsByMonth, formatNumber, formatTotal, monthlyChange, sortByMostRecent, totalEmissions
 } from '../utils/journeys';
-import { formatDate } from '../components/ui/utils';
-import { getDisplayName, getInitials } from '../utils/userDisplay';
+import { getDisplayName } from '../utils/userDisplay';
 
-const NOT_AVAILABLE = 'Pas encore disponible';
+const RECENT_TRIPS = 5;
+const SHOWN_VEHICLES = 4;
 
-const formatReduction = (reduction) => (reduction === null ? 'N/A' : `${formatNumber(reduction)} %`);
+const MODALS = { ADD_TRIP: 'add-trip', FIND_ROUTE: 'find-route', TRIPS: 'trips', VEHICLES: 'vehicles' };
+
+const formatChange = (change) => (
+  Math.round(change).toLocaleString('fr-FR', { signDisplay: 'exceptZero' })
+);
+
+const previousMonthName = (now = new Date()) => (
+  new Date(now.getFullYear(), now.getMonth() - 1, 1).toLocaleDateString('fr-FR', { month: 'long' })
+);
+
+const RecentTrips = ({ journeys, emptyMessage }) => {
+  if (journeys.length === 0) {
+    return <p className="py-10 text-center text-sm text-gray-500">{emptyMessage}</p>;
+  }
+
+  return (
+    <table className="w-full text-left text-sm">
+      <thead className="border-b border-gray-200 text-gray-500">
+        <tr>
+          <th scope="col" className="pb-3 font-medium">Trajet</th>
+          <th scope="col" className="hidden pb-3 text-right font-medium sm:table-cell">Distance</th>
+          <th scope="col" className="pb-3 text-right font-medium">CO₂</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-gray-100">
+        {journeys.slice(0, RECENT_TRIPS).map((journey) => (
+          <tr key={journey.id}>
+            <td className="py-3 pr-4">
+              <p className="break-words font-medium">{journey.startLocation} → {journey.endLocation}</p>
+              <p className="text-gray-500">{formatDate(journey.startTime)}</p>
+            </td>
+            <td className="hidden whitespace-nowrap py-3 text-right tabular-nums text-gray-600 sm:table-cell">
+              {formatNumber(journey.distance)} km
+            </td>
+            <td className="whitespace-nowrap py-3 text-right font-semibold tabular-nums">
+              {formatNumber(journey.emissionsCo2)} kg
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+};
+
+const VehicleList = ({ vehicles }) => {
+  if (!vehicles) return <p className="py-6 text-sm text-gray-500">—</p>;
+  if (vehicles.length === 0) return <p className="py-6 text-sm text-gray-500">Aucun véhicule enregistré.</p>;
+
+  return (
+    <ul className="space-y-3">
+      {vehicles.slice(0, SHOWN_VEHICLES).map((vehicle) => (
+        <li key={vehicle.id} className="flex items-center gap-3">
+          <span className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700">
+            <Car className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 text-sm">
+            <p className="break-words font-medium">{[vehicle.brand, vehicle.model].filter(Boolean).join(' ')}</p>
+            <p className="text-gray-500">{[vehicle.year, vehicle.licensePlate].filter(Boolean).join(' · ')}</p>
+          </div>
+        </li>
+      ))}
+      {vehicles.length > SHOWN_VEHICLES && (
+        <li className="text-sm text-gray-500">et {vehicles.length - SHOWN_VEHICLES} de plus</li>
+      )}
+    </ul>
+  );
+};
 
 const DashboardUtilisateur = () => {
   const dispatch = useDispatch();
@@ -39,12 +102,8 @@ const DashboardUtilisateur = () => {
   const profile = useSelector(selectUserData);
   const loading = useSelector(selectUserLoading);
   const error = useSelector(selectUserError);
-
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [showAddTripModal, setShowAddTripModal] = useState(false);
-  const [showFindRouteModal, setShowFindRouteModal] = useState(false);
-  const [showTripOverviewModal, setShowTripOverviewModal] = useState(false);
-  const [showVehiclesModal, setShowVehiclesModal] = useState(false);
+  const [openModal, setOpenModal] = useState(null);
+  const closeModal = () => setOpenModal(null);
 
   useEffect(() => {
     dispatch(fetchUserData());
@@ -53,40 +112,23 @@ const DashboardUtilisateur = () => {
   const user = profile ?? sessionUser;
   const journeys = useMemo(() => sortByMostRecent(profile?.journeys ?? []), [profile]);
   const monthlyEmissions = useMemo(() => emissionsByMonth(journeys), [journeys]);
+  const change = monthlyChange(journeys);
 
   // Tant que les données ne sont pas là, on n'affiche pas de zéro trompeur.
-  const statValue = (getValue) => (profile ? getValue() : '—');
-
-  const statisticsData = [
-    {
-      id: 1,
-      icon: <Car className="w-6 h-6 text-blue-600" />,
-      bgColor: 'bg-blue-50',
-      label: 'Mes Véhicules',
-      value: statValue(() => profile.vehicles.length)
-    },
-    {
-      id: 2,
-      icon: <Train className="w-6 h-6 text-green-600" />,
-      bgColor: 'bg-green-50',
-      label: 'Trajets ce mois',
-      value: statValue(() => countThisMonth(journeys))
-    },
-    {
-      id: 3,
-      icon: <Leaf className="w-6 h-6 text-orange-600" />,
-      bgColor: 'bg-orange-50',
-      label: 'Émissions Totales',
-      value: statValue(() => `${formatNumber(totalEmissions(journeys))} kg`)
-    },
-    {
-      id: 4,
-      icon: <Target className="w-6 h-6 text-purple-600" />,
-      bgColor: 'bg-purple-50',
-      label: 'Réduction sur un mois',
-      value: statValue(() => formatReduction(monthlyReduction(journeys)))
-    }
-  ];
+  const statistics = profile
+    ? [
+      { label: 'Trajets ce mois', value: countThisMonth(journeys), hint: `${journeys.length} au total` },
+      { label: 'Émissions totales', value: formatTotal(totalEmissions(journeys)), unit: 'kg', hint: 'CO₂ estimé' },
+      {
+        label: 'Évolution sur un mois',
+        value: change === null ? 'N/A' : formatChange(change),
+        unit: change === null ? undefined : '%',
+        hint: change === null ? 'Rien à comparer' : `par rapport à ${previousMonthName()}`,
+      },
+      { label: 'Mes véhicules', value: profile.vehicles.length },
+    ]
+    : ['Trajets ce mois', 'Émissions totales', 'Évolution sur un mois', 'Mes véhicules']
+      .map((label) => ({ label, value: '—' }));
 
   let emptyMessage = 'Chargement de vos trajets...';
   if (profile) emptyMessage = 'Aucun trajet pour le moment. Ajoutez votre premier trajet.';
@@ -106,109 +148,30 @@ const DashboardUtilisateur = () => {
     }
   };
 
-  const navigationMenu = (
-    <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-4 border-t pt-4">
-      <button 
-        onClick={() => setShowAddTripModal(true)}
-        className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-      >
-        <PlusCircle className="w-4 h-4" />
-        Ajouter un Trajet
-      </button>
-      <button 
-        onClick={() => setShowFindRouteModal(true)}
-        className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-      >
-        <Map className="w-4 h-4" />
-        Trouver Itinéraire
-      </button>
-      <button 
-        onClick={() => setShowTripOverviewModal(true)}
-        className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-      >
-        <History className="w-4 h-4" />
-        Vue d'Ensemble des Trajets
-      </button>
-      <button 
-        onClick={() => setShowVehiclesModal(true)}
-        disabled={!profile}
-        className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        <Car className="w-4 h-4" />
-        Gérer Mes Véhicules
-      </button>
-      <button
-        disabled
-        title={NOT_AVAILABLE}
-        className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-600 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        <Settings className="w-4 h-4" />
-        Paramètres
-      </button>
-    </nav>
-  );
-
   return (
-    <div className="min-h-screen bg-gray-100 relative">
-      <header className="bg-white border-b">
-        <div className="max-w-8xl mx-auto px-4 py-4">
-          <div className="flex justify-between items-center">
-            <div className="flex items-center gap-2">
-              <Leaf className="w-8 h-8 text-green-600" />
-              <span className="text-2xl font-bold">EchoTrack</span>
-            </div>
-            
-            <div className="flex items-center gap-4">
-              <button
-                disabled
-                title={NOT_AVAILABLE}
-                className="p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed"
-                aria-label="Notifications"
-              >
-                <Bell className="w-5 h-5 text-gray-600" />
-              </button>
-              
-              <div className="relative">
-                <button 
-                  onClick={() => setIsProfileOpen(!isProfileOpen)} 
-                  className="flex items-center gap-2 p-2 hover:bg-gray-100 rounded-lg"
-                  aria-label="Mon compte"
-                  aria-expanded={isProfileOpen}
-                >
-                  <div className="w-8 h-8 bg-green-600 rounded-full flex items-center justify-center">
-                    <span className="text-white font-medium">{getInitials(user)}</span>
-                  </div>
-                  <ChevronDown className="w-4 h-4 text-gray-600" />
-                </button>
-                
-                {isProfileOpen && (
-                  <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-lg z-10">
-                    <div className="p-4 border-b">
-                      <p className="text-sm font-medium break-words">{getDisplayName(user)}</p>
-                      <p className="text-sm text-gray-500 break-words">{user?.email}</p>
-                    </div>
-                    <div className="py-1">
-                      <button 
-                        onClick={() => dispatch(logout())}
-                        className="flex w-full items-center px-4 py-2 text-sm text-red-600 hover:bg-gray-100"
-                      >
-                        <LogOut className="mr-3 h-4 w-4 text-red-600" />
-                        Se Déconnecter
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-          {navigationMenu}
-        </div>
-      </header>
-
-      <main className="max-w-7xl mx-auto px-4 py-8" aria-busy={loading}>
+    <>
+      <DashboardLayout
+        user={user}
+        onLogout={() => dispatch(logout())}
+        title={`Bonjour ${user?.firstName || getDisplayName(user)}`}
+        description="Vos trajets et leurs émissions de CO₂."
+        isBusy={loading}
+        actions={(
+          <>
+            <Button type="button" variant="secondary" onClick={() => setOpenModal(MODALS.FIND_ROUTE)}>
+              <Map className="h-4 w-4" aria-hidden="true" />
+              Trouver un itinéraire
+            </Button>
+            <Button type="button" onClick={() => setOpenModal(MODALS.ADD_TRIP)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Ajouter un trajet
+            </Button>
+          </>
+        )}
+      >
         {error && (
-          <Alert variant="destructive" className="mb-8 flex-wrap">
-            <AlertCircle className="h-5 w-5 flex-shrink-0" />
+          <Alert variant="destructive" className="mb-6 flex-wrap">
+            <AlertCircle className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
             <AlertDescription>{error}</AlertDescription>
             <Button variant="secondary" className="ml-auto" onClick={() => dispatch(fetchUserData())}>
               Réessayer
@@ -216,147 +179,55 @@ const DashboardUtilisateur = () => {
           </Alert>
         )}
 
-        <div className="grid grid-cols-2 gap-4 mb-8">
-          <button
-            onClick={() => setShowAddTripModal(true)}
-            className="h-24 flex flex-col items-center justify-center gap-2 bg-white rounded-xl shadow-sm hover:bg-gray-50 transition-colors"
-          >
-            <PlusCircle className="w-6 h-6 text-green-600" />
-            <span className="text-sm font-medium">Ajouter un trajet</span>
-          </button>
-          <button
-            onClick={() => setShowFindRouteModal(true)}
-            className="h-24 flex flex-col items-center justify-center gap-2 bg-white rounded-xl shadow-sm hover:bg-gray-50 transition-colors"
-          >
-            <Search className="w-6 h-6 text-green-600" />
-            <span className="text-sm font-medium">Trouver un itinéraire</span>
-          </button>
+        <StatGrid stats={statistics} />
+
+        <div className="mb-6 grid gap-6 lg:grid-cols-3">
+          <Panel title="Émissions par mois" description="kg de CO₂, six derniers mois" className="lg:col-span-2">
+            <EmissionsChart data={monthlyEmissions} />
+          </Panel>
+
+          <Panel title="Véhicules">
+            <VehicleList vehicles={profile?.vehicles} />
+            <Button
+              type="button"
+              variant="secondary"
+              className="mt-5 w-full lg:mt-auto"
+              disabled={!profile}
+              onClick={() => setOpenModal(MODALS.VEHICLES)}
+            >
+              Gérer mes véhicules
+            </Button>
+          </Panel>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
-          {statisticsData.map((stat) => (
-            <div key={stat.id} className="bg-white rounded-xl shadow-sm p-6">
-              <div className="flex items-center gap-4">
-                <div className={`p-3 rounded-lg ${stat.bgColor}`}>
-                  {stat.icon}
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-600">{stat.label}</p>
-                  <p className="text-2xl font-bold">{stat.value}</p>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+        <Panel
+          title="Derniers trajets"
+          action={journeys.length > 0 && (
+            <Button type="button" variant="ghost" className="-my-2 -mr-4" onClick={() => setOpenModal(MODALS.TRIPS)}>
+              Voir tous les trajets
+            </Button>
+          )}
+        >
+          <RecentTrips journeys={journeys} emptyMessage={emptyMessage} />
+        </Panel>
+      </DashboardLayout>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white rounded-xl shadow-sm p-6">
-            <h3 className="text-lg font-medium text-gray-900 mb-6">Émissions Mensuelles</h3>
-            <div className="h-80">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={monthlyEmissions}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="month" />
-                  <YAxis />
-                  <Tooltip formatter={(value) => `${formatNumber(value)} kg CO₂`} />
-                  <Legend />
-                  <Line 
-                    type="monotone" 
-                    dataKey="emissions" 
-                    stroke="#16a34a" 
-                    strokeWidth={2}
-                    name="Émissions CO₂ (kg)" 
-                    dot={{ fill: '#16a34a' }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-xl shadow-sm p-6">
-            <h3 className="text-lg font-medium text-gray-900 mb-6">Derniers Trajets</h3>
-            <div className="overflow-x-auto">
-              <table className="min-w-full table-auto">
-                <thead>
-                  <tr className="bg-gray-50">
-                    <th className="px-4 py-2 text-left text-sm font-medium text-gray-500">Date</th>
-                    <th className="px-4 py-2 text-left text-sm font-medium text-gray-500">Trajet</th>
-                    <th className="px-4 py-2 text-right text-sm font-medium text-gray-500">Distance</th>
-                    <th className="px-4 py-2 text-right text-sm font-medium text-gray-500">Émissions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200">
-                  {journeys.slice(0, 5).map((journey) => (
-                    <tr key={journey.id} className="hover:bg-gray-50">
-                      <td className="px-4 py-2 text-sm text-gray-900">
-                        <span className="flex items-center gap-2 whitespace-nowrap">
-                          <Calendar className="w-4 h-4 text-gray-500" />
-                          {formatDate(journey.startTime)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-2 text-sm text-gray-900">
-                        {journey.startLocation} → {journey.endLocation}
-                      </td>
-                      <td className="px-4 py-2 text-sm text-gray-900 text-right whitespace-nowrap">
-                        {formatNumber(journey.distance)} km
-                      </td>
-                      <td className="px-4 py-2 text-right">
-                        <span className="inline-flex px-2 py-1 bg-green-100 text-green-700 rounded text-sm font-medium whitespace-nowrap">
-                          {formatNumber(journey.emissionsCo2)} kg
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                  {journeys.length === 0 && (
-                    <tr>
-                      <td colSpan="4" className="px-4 py-6 text-center text-sm text-gray-500">
-                        {emptyMessage}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-            {journeys.length > 0 && (
-              <button 
-                className="w-full mt-4 py-2 text-sm font-medium text-green-600 hover:bg-green-50 rounded-lg transition-colors"
-                onClick={() => setShowTripOverviewModal(true)}
-              >
-                Voir tous les trajets
-              </button>
-            )}
-          </div>
-        </div>
-      </main>
-
-      <AddTripModal
-        isOpen={showAddTripModal}
-        onClose={() => setShowAddTripModal(false)}
-        onAddTrip={handleAddTrip}
-      />
-
-      <FindRouteModal
-        isOpen={showFindRouteModal}
-        onClose={() => setShowFindRouteModal(false)}
-      />
-
+      <AddTripModal isOpen={openModal === MODALS.ADD_TRIP} onClose={closeModal} onAddTrip={handleAddTrip} />
+      <FindRouteModal isOpen={openModal === MODALS.FIND_ROUTE} onClose={closeModal} />
       <TripOverviewModal
-        isOpen={showTripOverviewModal}
-        onClose={() => setShowTripOverviewModal(false)}
+        isOpen={openModal === MODALS.TRIPS}
+        onClose={closeModal}
         trips={journeys}
         onDeleteTrip={handleDeleteTrip}
       />
-
       <VehiclesModal
-        isOpen={showVehiclesModal}
-        onClose={() => setShowVehiclesModal(false)}
+        isOpen={openModal === MODALS.VEHICLES}
+        onClose={closeModal}
         vehicles={profile?.vehicles ?? []}
         onAdd={(vehicle) => dispatch(addVehicle(vehicle)).unwrap()}
         onRemove={(id) => dispatch(removeVehicle(id)).unwrap()}
       />
-
-      <Chatbot />
-    </div>
+    </>
   );
 };
 

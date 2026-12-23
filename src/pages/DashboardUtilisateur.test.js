@@ -46,14 +46,31 @@ test('affiche les données de l\'utilisateur connecté', async () => {
   renderApp('/dashboard-utilisateur');
 
   expect(await screen.findByText('Nice → Cannes')).toBeInTheDocument();
-  expect(statistic('Mes Véhicules')).toHaveTextContent('2');
+  expect(statistic('Mes véhicules')).toHaveTextContent('2');
   expect(statistic('Trajets ce mois')).toHaveTextContent('2');
-  expect(statistic('Émissions Totales')).toHaveTextContent('5,55 kg');
-  expect(statistic('Réduction sur un mois')).toHaveTextContent('N/A');
+  expect(statistic('Émissions totales')).toHaveTextContent('5,55 kg');
+  expect(statistic('Évolution sur un mois')).toHaveTextContent('N/A');
   expect(calls[0].authorization).toMatch(/^Bearer /);
 
   await userEvent.click(screen.getByRole('button', { name: 'Mon compte' }));
   expect(screen.getByText('Léa Martin')).toBeInTheDocument();
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByText('Léa Martin')).not.toBeInTheDocument();
+});
+
+test('compare le mois en cours au précédent, avec le bon signe', async () => {
+  const now = new Date();
+  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 5, 9).toISOString();
+  const profile = createProfile();
+  profile.journeys.push({ ...profile.journeys[0], id: 'j3', startTime: lastMonth, emissionsCo2: 11.1 });
+  installFakeApi({ 'GET /users/profile': reply(200, profile) });
+  logInAs();
+  renderApp('/dashboard-utilisateur');
+
+  await screen.findByText('Antibes → Biot');
+  expect(statistic('Évolution sur un mois')).toHaveTextContent('-50 %');
+  const chart = within(screen.getByRole('table', { name: /par mois/i }));
+  expect(chart.getAllByRole('cell').slice(-2).map(({ textContent }) => textContent)).toEqual(['11,1', '5,55']);
 });
 
 test('montre le chargement, puis l\'invitation à ajouter un premier trajet', async () => {
@@ -101,9 +118,9 @@ test('enregistre un trajet au format de l\'API et l\'affiche', async () => {
 
   await fillTrip();
   expect(screen.getByText('3,7 kg CO₂')).toBeInTheDocument();
-  await userEvent.selectOptions(screen.getByLabelText('Mode de Transport'), 'WALKING');
+  await userEvent.selectOptions(screen.getByLabelText('Mode de transport'), 'WALKING');
   expect(screen.getByText('0 kg CO₂')).toBeInTheDocument();
-  await userEvent.selectOptions(screen.getByLabelText('Mode de Transport'), 'DRIVING');
+  await userEvent.selectOptions(screen.getByLabelText('Mode de transport'), 'DRIVING');
   await userEvent.click(screen.getByRole('button', { name: 'Ajouter le trajet' }));
 
   expect(await screen.findByText('Nice → Monaco')).toBeInTheDocument();
@@ -133,7 +150,7 @@ test('garde la saisie et explique quand l\'enregistrement échoue', async () => 
   await fillTrip();
   await userEvent.click(screen.getByRole('button', { name: 'Ajouter le trajet' }));
 
-  const dialog = screen.getByRole('dialog', { name: 'Ajouter un Trajet' });
+  const dialog = screen.getByRole('dialog', { name: 'Ajouter un trajet' });
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('pas encore disponible sur le serveur');
   expect(screen.getByLabelText('Arrivée')).toHaveValue('Monaco');
   expect(screen.queryByText('Nice → Monaco')).not.toBeInTheDocument();
@@ -155,14 +172,14 @@ test('« Trouver un itinéraire » ouvre Google Maps et n\'invente ni distance n
   expect(screen.queryByText('Émissions estimées')).not.toBeInTheDocument();
 });
 
-test('« Se Déconnecter » du menu ferme la session et efface les données', async () => {
+test('« Se déconnecter » du menu ferme la session et efface les données', async () => {
   installFakeApi({ 'GET /users/profile': reply(200, createProfile()) });
   logInAs();
   renderApp('/dashboard-utilisateur');
   await screen.findByText('Nice → Cannes');
 
   await userEvent.click(screen.getByRole('button', { name: 'Mon compte' }));
-  await userEvent.click(screen.getByText('Se Déconnecter', { selector: 'header button' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
 
   expect(window.location.pathname).toBe('/connexion');
   expect(store.getState().user.data).toBeNull();
@@ -177,6 +194,7 @@ test('une réponse arrivée après la déconnexion n\'est pas gardée', async ()
   renderApp('/dashboard-utilisateur');
   await waitFor(() => expect(respond).toBeDefined());
 
+  await userEvent.click(screen.getByRole('button', { name: 'Mon compte' }));
   await userEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
   respond(reply(200, createProfile()));
 
@@ -192,8 +210,8 @@ const openVehicles = async (routes) => {
   logInAs();
   renderApp('/dashboard-utilisateur');
   await screen.findByText('Nice → Cannes');
-  await userEvent.click(screen.getByRole('button', { name: 'Gérer Mes Véhicules' }));
-  return { calls, dialog: screen.getByRole('dialog', { name: 'Mes Véhicules' }) };
+  await userEvent.click(screen.getByRole('button', { name: 'Gérer mes véhicules' }));
+  return { calls, dialog: screen.getByRole('dialog', { name: 'Mes véhicules' }) };
 };
 
 const fillVehicle = async () => {
@@ -213,7 +231,7 @@ test('ajoute un véhicule, sans envoyer l\'immatriculation laissée vide', async
 
   expect(await within(dialog).findByText('Renault Zoé')).toBeInTheDocument();
   expect(calls.at(-1).body).toEqual({ brand: 'Renault', model: 'Zoé', year: 2022 });
-  expect(statistic('Mes Véhicules')).toHaveTextContent('2');
+  expect(statistic('Mes véhicules')).toHaveTextContent('2');
   expect(screen.getByLabelText('Marque')).toHaveValue('');
 });
 

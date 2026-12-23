@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import store from '../store';
 import { logout } from '../slices/authSlice';
@@ -17,12 +17,29 @@ const usersReply = ({ params }) => reply(200, {
   totalPages: 2,
 });
 
+const STATS = {
+  users: { total: 11, active: 9 },
+  vehicles: 7,
+  journeys: { total: 42, distance: 1530.4, emissionsCo2: 203.6 },
+  monthly: ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'].map((month, index) => (
+    { month, journeys: index, emissionsCo2: index * 10 }
+  )),
+  topUsers: [
+    { id: 'u9', username: 'karim', firstName: 'Karim', lastName: 'Benali', journeys: 12, emissionsCo2: 80 },
+    { id: 'u8', username: 'nora', firstName: null, lastName: null, journeys: 1, emissionsCo2: 20.5 },
+  ],
+};
+
+const ROUTES = { 'GET /admin/users': usersReply, 'GET /admin/stats': reply(200, STATS) };
+
+const statistic = (label) => screen.getByText(label, { selector: 'p' }).nextSibling;
+
 beforeEach(() => {
   store.dispatch(logout());
 });
 
 test('affiche les utilisateurs de l\'API, page par page', async () => {
-  const calls = installFakeApi({ 'GET /admin/users': usersReply });
+  const calls = installFakeApi(ROUTES);
   logInAs({ role: 'ADMIN' });
   renderApp('/dashboard-entreprise');
 
@@ -31,7 +48,7 @@ test('affiche les utilisateurs de l\'API, page par page', async () => {
   expect(within(row).getByText('Inactif')).toBeInTheDocument();
   expect(screen.getByText('Léa Martin')).toBeInTheDocument();
   expect(screen.getByText('11 utilisateurs, page 1 sur 2')).toBeInTheDocument();
-  expect(calls[0].params).toEqual({ page: 1, limit: 10 });
+  expect(calls.find(({ key }) => key === 'GET /admin/users').params).toEqual({ page: 1, limit: 10 });
 
   await userEvent.click(screen.getByRole('button', { name: 'Suivant' }));
 
@@ -41,7 +58,7 @@ test('affiche les utilisateurs de l\'API, page par page', async () => {
 });
 
 test('la recherche filtre la liste affichée', async () => {
-  installFakeApi({ 'GET /admin/users': usersReply });
+  installFakeApi(ROUTES);
   logInAs({ role: 'ADMIN' });
   renderApp('/dashboard-entreprise');
   await screen.findByText('tom@exemple.test');
@@ -55,7 +72,10 @@ test('la recherche filtre la liste affichée', async () => {
 });
 
 test('un refus de l\'API est expliqué et ne ferme pas la session', async () => {
-  const routes = { 'GET /admin/users': replyError(403, 'Forbidden resource') };
+  const routes = {
+    'GET /admin/users': replyError(403, 'Forbidden resource'),
+    'GET /admin/stats': replyError(403, 'Forbidden resource'),
+  };
   installFakeApi(routes);
   logInAs({ role: 'ADMIN' });
   renderApp('/dashboard-entreprise');
@@ -64,33 +84,39 @@ test('un refus de l\'API est expliqué et ne ferme pas la session', async () => 
   expect(window.location.pathname).toBe('/dashboard-entreprise');
   expect(screen.getByText('Utilisateurs indisponibles.')).toBeInTheDocument();
 
-  routes['GET /admin/users'] = usersReply;
+  Object.assign(routes, ROUTES);
   await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
   expect(await screen.findByText('tom@exemple.test')).toBeInTheDocument();
+  await waitFor(() => expect(statistic('Véhicules')).toHaveTextContent('7'));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
-test('les sections sans route dans l\'API sont signalées comme des exemples', async () => {
+test('affiche les chiffres de toute l\'entreprise', async () => {
+  installFakeApi(ROUTES);
+  logInAs({ role: 'ADMIN' });
+  renderApp('/dashboard-entreprise');
+  expect(statistic('Trajets')).toHaveTextContent('—');
+
+  expect(await screen.findByText('9 actifs')).toBeInTheDocument();
+  expect(statistic('Utilisateurs')).toHaveTextContent('11');
+  expect(statistic('Trajets')).toHaveTextContent('42');
+  expect(statistic('Émissions totales')).toHaveTextContent('204 kg');
+
+  const months = within(screen.getByRole('table', { name: /par mois/i })).getAllByRole('row');
+  expect(months).toHaveLength(6);
+  expect(months[0]).toHaveTextContent('juil.0');
+  expect(months[5]).toHaveTextContent('déc.50');
+
+  const ranking = screen.getAllByRole('listitem').map(({ textContent }) => textContent);
+  expect(ranking).toEqual(['Karim Benali80 kg12 trajets', 'nora20,5 kg1 trajet']);
+});
+
+test('une API sans la route des chiffres laisse la liste des comptes utilisable', async () => {
   installFakeApi({ 'GET /admin/users': usersReply });
   logInAs({ role: 'ADMIN' });
   renderApp('/dashboard-entreprise');
-  await screen.findByText('tom@exemple.test');
-  expect(screen.queryByText(/données d'exemple/i)).not.toBeInTheDocument();
 
-  for (const section of ['Tableau de Bord', 'Trajets', 'Statistiques', 'Configuration', 'Erreurs']) {
-    await userEvent.click(screen.getByRole('button', { name: section }));
-    expect(screen.getByText(/pas encore reliée à l'API/i)).toBeInTheDocument();
-  }
-});
-
-test('sur mobile, la page affiche son contenu sans devoir toucher une icône', async () => {
-  const { innerWidth } = window;
-  window.innerWidth = 390;
-  installFakeApi({ 'GET /admin/users': usersReply });
-  logInAs({ role: 'ADMIN' });
-  renderApp('/dashboard-entreprise');
-
+  expect(await screen.findByRole('alert')).toHaveTextContent('Chiffres indisponibles');
   expect(await screen.findByText('tom@exemple.test')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Statistiques' }));
-  expect(screen.getByRole('heading', { name: 'Statistiques Générales' })).toBeInTheDocument();
-  window.innerWidth = innerWidth;
+  expect(statistic('Trajets')).toHaveTextContent('—');
 });
