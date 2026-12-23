@@ -21,6 +21,7 @@ export const installFakeApi = (routes) => {
       key,
       url: `${config.baseURL}${config.url}`,
       body: config.data ? JSON.parse(config.data) : undefined,
+      params: config.params,
       authorization: config.headers.get('Authorization') ?? null,
     };
     calls.push(call);

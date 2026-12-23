@@ -36,8 +36,8 @@ import {
   MetricCard,
   AuthButtons
 } from '../components';
-import DashboardUtilisateur from '../pages/DashboardUtilisateur';
-import DashboardEntreprise from '../pages/DashboardEntreprise';
+import DashboardUtilisateur from '../components/DashboardUtilisateur';
+import DashboardEntreprise from '../components/DashboardEntreprise';
 
 const CURRENT_YEAR = new Date().getFullYear();
 

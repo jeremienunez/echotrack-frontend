@@ -30,6 +30,8 @@ const signUp = async ({ confirm = PASSWORD } = {}) => {
   await userEvent.click(screen.getByRole('button', { name: 'Créer un compte' }));
 };
 
+const PROFILE = reply(200, { id: 'user-1', username: 'lea', email: 'lea@exemple.test', vehicles: [], journeys: [] });
+
 beforeEach(() => {
   store.dispatch(logout());
 });
@@ -100,7 +102,7 @@ describe('inscription', () => {
 
 describe('connexion', () => {
   test('un utilisateur arrive sur son tableau de bord', async () => {
-    const calls = installFakeApi({ 'POST /auth/login': loginReply() });
+    const calls = installFakeApi({ 'POST /auth/login': loginReply(), 'GET /users/profile': PROFILE });
     renderApp('/connexion');
 
     await logIn();
@@ -111,7 +113,10 @@ describe('connexion', () => {
   });
 
   test('un administrateur arrive sur le tableau de bord entreprise', async () => {
-    installFakeApi({ 'POST /auth/login': loginReply({ role: 'ADMIN' }) });
+    installFakeApi({
+      'POST /auth/login': loginReply({ role: 'ADMIN' }),
+      'GET /admin/users': reply(200, { users: [], total: 0, page: 1, totalPages: 0 }),
+    });
     renderApp('/connexion');
 
     await logIn();
@@ -152,7 +157,7 @@ describe('session', () => {
   );
 
   test('un utilisateur simple ne peut pas ouvrir le tableau de bord entreprise', async () => {
-    installFakeApi({ 'POST /auth/login': loginReply() });
+    installFakeApi({ 'POST /auth/login': loginReply(), 'GET /users/profile': PROFILE });
     const { unmount } = renderApp('/connexion');
     await logIn();
     await arriveOn('/dashboard-utilisateur');
@@ -166,6 +171,7 @@ describe('session', () => {
   test('un 401 sur une requête authentifiée ramène à la connexion avec une explication', async () => {
     const calls = installFakeApi({
       'POST /auth/login': loginReply(),
+      'GET /users/profile': PROFILE,
       'GET /vehicles': replyError(401, 'Votre session a expiré, veuillez vous reconnecter.'),
     });
     renderApp('/connexion');
@@ -181,7 +187,7 @@ describe('session', () => {
   });
 
   test('se déconnecter efface la session', async () => {
-    installFakeApi({ 'POST /auth/login': loginReply() });
+    installFakeApi({ 'POST /auth/login': loginReply(), 'GET /users/profile': PROFILE });
     renderApp('/connexion');
     await logIn();
     await arriveOn('/dashboard-utilisateur');
