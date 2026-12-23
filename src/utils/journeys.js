@@ -68,6 +68,23 @@ export const emissionsByMonth = (journeys, now = new Date(), months = 6) =>
     };
   });
 
+// La date d'un trajet dans son mois : 0 le premier jour, 1 le dernier.
+export const placeInMonth = (startTime) => {
+  const date = new Date(startTime);
+  const days = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  return (date.getDate() - 1) / (days - 1);
+};
+
+const dayName = (startTime) => {
+  const day = new Date(startTime).getDate();
+  return `le ${day === 1 ? '1er' : day}`;
+};
+
+// Les trajets d'un mois, en pics pour le graphique : voir scene3d/ridge.js.
+export const toPeaks = (journeys) => journeys
+  .filter(({ emissionsCo2 }) => emissionsCo2 > 0)
+  .map(({ startTime, emissionsCo2 }) => ({ place: placeInMonth(startTime), kilos: emissionsCo2, name: dayName(startTime) }));
+
 export const sortByMostRecent = (journeys) =>
   [...journeys].sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
 

@@ -1,10 +1,8 @@
 // src/scene3d/world.js
 // Le pays traversé, commun à tous les modes : la mer, les collines, les villes. Et de quoi poser des objets le long de la route.
-import {
-  BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Group, InstancedMesh, Object3D, SphereGeometry
-} from 'three';
+import { Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Object3D, SphereGeometry } from 'three';
 import { createRibbon, fillRibbon, lerp, ROAD_LENGTH, roadAt, roundedSection, STOPS } from './curves';
-import { at, box, cylinder, lathe, merge, mesh, profile, tube } from './shapes';
+import { at, box, cylinder, lathe, merge, mesh, profile, toGeometry, tube } from './shapes';
 
 export const LAND_WIDTH = 9.6;
 const LAND_ENDS = [-0.6, ROAD_LENGTH + 2.4];
@@ -16,14 +14,6 @@ export const random = (seed) => {
 };
 
 export const range = (count, create) => Array.from({ length: count }, (_, index) => create(index));
-
-export const toGeometry = ({ positions, normals, indices }) => {
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(positions, 3).setUsage(DynamicDrawUsage));
-  geometry.setAttribute('normal', new BufferAttribute(normals, 3).setUsage(DynamicDrawUsage));
-  geometry.setIndex(new BufferAttribute(indices, 1));
-  return geometry;
-};
 
 // Un point à côté de la route : side > 0 à droite du sens de marche, vers la caméra.
 export const beside = (s, side) => {

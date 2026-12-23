@@ -17,12 +17,12 @@ import {
   addJourney, addVehicle, fetchUserData, removeJourney, removeVehicle,
   selectUserData, selectUserError, selectUserLoading
 } from '../slices/userSlice';
-import { emissionsByMonth, ofMonth, sortByMostRecent } from '../utils/journeys';
+import { emissionsByMonth, ofMonth, sortByMostRecent, toPeaks } from '../utils/journeys';
 
 const MONTHS = 6;
 
 const toMonths = (journeys) => emissionsByMonth(journeys, new Date(), MONTHS).map((month) => ({
-  ...month, layers: month.journeys.map(({ emissionsCo2 }) => emissionsCo2).filter((kg) => kg > 0),
+  ...month, trips: toPeaks(month.journeys),
 }));
 
 const EMPTY_MONTHS = toMonths([]);

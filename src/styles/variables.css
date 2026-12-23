@@ -35,20 +35,26 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Annotation d'un graphique : un nom, une valeur, et un trait fin jusqu'au point montré. */
-  .annotation {
-    @apply flex flex-col items-center leading-tight;
+  /* L'étiquette d'un pic : un nom, une valeur, et un trait fin jusqu'au sommet. */
+  .etiquette {
+    @apply flex flex-col items-center whitespace-nowrap text-sm leading-5 text-prune-900;
   }
 
-  .annotation > b {
-    @apply font-display font-semibold;
-    letter-spacing: -0.02em;
-    font-variant-numeric: tabular-nums;
+  .etiquette > span {
+    @apply rounded-full bg-prune-900 px-3 py-0.5 text-white;
   }
 
-  .annotation::after {
-    @apply mt-1 h-4 w-px bg-current opacity-60;
+  .sur-prune .etiquette > span {
+    @apply bg-white text-prune-900;
+  }
+
+  .etiquette::after {
+    @apply h-3 w-px bg-current;
     content: "";
+  }
+
+  .sur-prune .etiquette {
+    @apply text-white;
   }
 
   /* Un blanc à remplir dans une phrase : le champ prend la largeur de ce qu'on y écrit. */

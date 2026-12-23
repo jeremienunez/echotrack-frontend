@@ -1,6 +1,6 @@
 import React from 'react';
 import { formatTotal } from '../utils/journeys';
-import MonthColumns from './MonthColumns';
+import MonthRidges from './MonthRidges';
 
 // Rien le mois d'avant : il n'y a rien à comparer.
 const compare = (kg, before) => {
@@ -10,8 +10,8 @@ const compare = (kg, before) => {
   return `${formatTotal(Math.abs(gap))} kg de ${gap < 0 ? 'moins' : 'plus'} qu'en ${before.name}.`;
 };
 
-// Le haut d'un tableau de bord : un mois, un chiffre, une comparaison, et les colonnes pour changer de mois.
-// months : [{ month, name, emissions, layers }], ou null tant que les chiffres ne sont pas là.
+// Le haut d'un tableau de bord : un mois, un chiffre, une comparaison, et les crêtes pour changer de mois.
+// months : [{ month, name, emissions, trips }], ou null tant que les chiffres ne sont pas là.
 // title : titre de la page, pour les lecteurs d'écran. caption remplace la comparaison.
 const MonthSummary = ({ title, months, selected, onSelect, caption, emptyMonths }) => {
   const shown = months ?? emptyMonths;
@@ -29,7 +29,7 @@ const MonthSummary = ({ title, months, selected, onSelect, caption, emptyMonths 
       <p className="mt-4 min-h-7 text-lg text-prune-500">
         {caption ?? (compare(kg, before) || 'de CO₂')}
       </p>
-      <MonthColumns months={shown} selected={selected} onSelect={onSelect} className="mt-2 h-64 sm:h-80" />
+      <MonthRidges months={shown} selected={selected} onSelect={onSelect} className="mt-2 h-[21rem] sm:h-[26rem]" />
     </div>
   );
 };

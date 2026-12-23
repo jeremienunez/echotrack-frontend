@@ -1,8 +1,8 @@
 // src/scene3d/shapes.js
 // Outils de forme : volumes galbés, profils arrondis, et réunion des pièces d'un objet par matière.
 import {
-  BoxGeometry, CapsuleGeometry, CylinderGeometry, Euler, ExtrudeGeometry, Float32BufferAttribute, BufferGeometry, Group, LatheGeometry, Matrix4, Mesh, Quaternion,
-  Shape, Vector2, Vector3
+  BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CylinderGeometry, DynamicDrawUsage, Euler, ExtrudeGeometry, Float32BufferAttribute, Group,
+  LatheGeometry, Matrix4, Mesh, Quaternion, Shape, Vector2, Vector3
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -14,6 +14,15 @@ export const mesh = (geometry, material, [x, y, z] = [0, 0, 0], { cast = true, r
   object.castShadow = cast;
   object.receiveShadow = receive;
   return object;
+};
+
+// Un ruban de curves.js, en géométrie que l'on peut réécrire à chaque image.
+export const toGeometry = ({ positions, normals, indices }) => {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(positions, 3).setUsage(DynamicDrawUsage));
+  geometry.setAttribute('normal', new BufferAttribute(normals, 3).setUsage(DynamicDrawUsage));
+  geometry.setIndex(new BufferAttribute(indices, 1));
+  return geometry;
 };
 
 export const group = (...children) => {

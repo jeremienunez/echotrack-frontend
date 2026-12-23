@@ -25,13 +25,15 @@ const toMonthDate = (month) => {
   return new Date(year, monthNumber - 1, 1);
 };
 
-const EMPTY_MONTHS = emissionsByMonth([]).map((month) => ({ ...month, layers: [] }));
+const EMPTY_MONTHS = emissionsByMonth([]).map((month) => ({ ...month, trips: [] }));
 
 // Le dernier mois renvoyé par l'API est le mois en cours.
 const toMonths = (stats) => stats.monthly.map(({ month, emissionsCo2 }) => ({
   month: formatMonth(toMonthDate(month)),
   name: formatMonthName(toMonthDate(month)),
-  emissions: emissionsCo2, layers: emissionsCo2 > 0 ? [emissionsCo2] : [],
+  emissions: emissionsCo2,
+  // L'API ne donne que le total du mois : une seule colline, sans date.
+  trips: emissionsCo2 > 0 ? [{ place: 0.5, kilos: emissionsCo2, spread: 0.5 }] : [],
 }));
 
 const Totals = ({ stats: { users, vehicles, journeys } }) => (

@@ -1,8 +1,9 @@
 import { roadPlace, STEPS, stateAt, stepAt } from '../components/home/story';
-import { DEMO_JOURNEYS, DEMO_MONTHS } from '../data/demo';
+import { DEMO_JOURNEYS, DEMO_MONTHS, DEMO_TRIP_PLACE } from '../data/demo';
 import { calculateEmissions, EMISSION_FACTORS } from '../utils/journeys';
-import { createRibbon, createWinding, fillRibbon, ROAD_LENGTH, ROAD_START, roadAt, roundedSection, STOPS, TRIP_KM } from './curves';
+import { createRibbon, createUnfolding, fillRibbon, ROAD_LENGTH, ROAD_START, roadAt, roundedSection, STOPS, TRIP_KM } from './curves';
 import { createMaterials } from './materials';
+import { profileOf, summitOf, topDayOf } from './ridge';
 import { altitudeAt, kilometresAt, kilosAt, LEGS, ROAD_STOP, TRACE_END, traceHeightAt, TRIP_KILOS, vehicleAt } from './route';
 import { createSettings } from './settings';
 import { createMorph, createVehicles } from './vehicles';
@@ -27,29 +28,47 @@ test('la route va de Nice à Lyon, sans virage serré', () => {
   }
 });
 
-test('la trace garde sa longueur du début à la fin de l\'enroulement', () => {
-  const { wind } = createWinding(RINGS);
-  const flat = lengthOf(wind({ t: 0, ground: 0, base: 0 }).map((frame) => ({ ...frame })));
+test('la trace part de la route et finit droite, à la longueur du graphique', () => {
+  const { unfold } = createUnfolding(RINGS, { to: TRACE_END, length: 28 });
+  const at = (t) => unfold({ t, ground: 0.06, base: 0 }).map((frame) => ({ ...frame }));
+  const start = roadAt(ROAD_START);
+  expect(at(0)[0].x).toBeCloseTo(start.x, 0);
+  expect(at(0)[0].z).toBeCloseTo(start.z, 0);
 
-  [0.1, 0.4, 0.7, 1].forEach((t) => expect(lengthOf(wind({ t, ground: 0, base: 0 })) / flat).toBeCloseTo(1, 1));
+  const straight = at(1);
+  expect(lengthOf(straight)).toBeCloseTo(28, 1);
+  straight.forEach(({ z, y }) => {
+    expect(z).toBeCloseTo(0, 3);
+    expect(y).toBeCloseTo(0);
+  });
+  // Le début du mois est à gauche, la fin à droite.
+  expect(straight[0].x).toBeCloseTo(-14, 1);
+  expect(straight.at(-1).x).toBeCloseTo(14, 1);
+  // En chemin, aucun pli : deux anneaux voisins regardent presque dans la même direction.
+  [0.25, 0.5, 0.75].forEach((t) => at(t).slice(1).forEach(({ dx, dz }, index, frames) => {
+    const before = index ? frames[index - 1] : at(t)[0];
+    expect(dx * before.dx + dz * before.dz).toBeGreaterThan(0.98);
+  }));
 });
 
-test('la trace part de la route et finit en colonne centrée, chaque tour posé sur le précédent', () => {
-  const { wind, height } = createWinding(RINGS, { to: TRACE_END, heightAt: traceHeightAt });
-  const [first] = wind({ t: 0, ground: 0.06, base: 3 });
-  const start = roadAt(ROAD_START);
-  expect(first.x).toBeCloseTo(start.x, 0);
-  expect(first.z).toBeCloseTo(start.z, 0);
+test('sur une crête, la hauteur d\'un pic donne ses kilos, et la surface suit le total du mois', () => {
+  const trips = [{ place: 0, kilos: 20 }, { place: 0.5, kilos: 60 }, { place: 1, kilos: 10 }];
+  const profile = profileOf(trips);
+  expect(summitOf(profile).kilos).toBeCloseTo(60, 0);
+  expect(summitOf(profile).place).toBeCloseTo(0.5, 1);
+  // Un trajet du premier ou du dernier jour tient en entier dans le mois.
+  expect(profile.at(0)).toBeCloseTo(0);
+  expect(profile.at(-1)).toBeCloseTo(0);
 
-  const coil = wind({ t: 1, ground: 0.06, base: 3 });
-  coil.forEach(({ x, z }) => expect(Math.hypot(x, z)).toBeLessThan(2.4));
-  expect(coil[0].y).toBeCloseTo(3);
+  const surfaceOf = (list) => profileOf(list).reduce((sum, kilos) => sum + kilos, 0);
+  expect(surfaceOf(trips) / surfaceOf([{ place: 0.3, kilos: 90 }])).toBeCloseTo(1, 2);
+  expect(surfaceOf([])).toBe(0);
+});
 
-  const step = (TRACE_END - ROAD_START) / (RINGS - 1);
-  const turn = Math.round((Math.PI * 4) / step);
-  const topAt = (ring) => coil[ring].y + traceHeightAt(ROAD_START + ring * step);
-  for (let ring = turn + 2; ring < RINGS; ring += 1) expect(Math.abs(coil[ring].y - topAt(ring - turn))).toBeLessThan(0.12);
-  expect(Math.max(...coil.map((_, ring) => topAt(ring)))).toBeCloseTo(3 + height, 1);
+test('le jour annoté est celui qui a le plus de kilos, tous ses trajets réunis', () => {
+  const trips = [{ place: 0.1, kilos: 30, name: 'le 4' }, { place: 0.5, kilos: 20, name: 'le 16' }, { place: 0.5, kilos: 15, name: 'le 16' }];
+  expect(topDayOf(trips)).toEqual({ place: 0.5, kilos: 35, name: 'le 16' });
+  expect(topDayOf([])).toBeNull();
 });
 
 test('le ruban est fermé aux deux bouts, avec des normales de longueur 1', () => {
@@ -75,8 +94,8 @@ test('le récit passe par tous les modes, dans l\'ordre, et finit sur l\'essai',
     expect(vehicleAt(roadPlace(stateAt(still)))).toEqual({ from: mode, to: mode, t: 1 });
   });
 
-  expect(stateAt(0, 0)).toEqual({ travel: 0, overview: 0, coil: 0, bilan: 0 });
-  expect(stateAt(1)).toEqual({ travel: 1, overview: 1, coil: 1, bilan: 1 });
+  expect(stateAt(0, 0)).toEqual({ travel: 0, overview: 0, unfold: 0, bilan: 0 });
+  expect(stateAt(1)).toEqual({ travel: 1, overview: 1, unfold: 1, bilan: 1 });
 });
 
 test('les étapes couvrent tout le trajet, avec les facteurs de l\'application', () => {
@@ -107,8 +126,10 @@ test('le trajet de l\'essai est le dernier du mois', () => {
   const last = DEMO_JOURNEYS.at(-1);
   expect([last.distance, last.emissionsCo2]).toEqual([TRIP_KM, calculateEmissions(TRIP_KM, 'DRIVING')]);
   expect(DEMO_MONTHS).toHaveLength(6);
-  // Il s'ajoute à la fin du récit : il n'est pas déjà compté dans la colonne du mois.
-  expect(DEMO_MONTHS.at(-1).layers).not.toContain(last.emissionsCo2);
+  // Il s'ajoute à la fin du récit : il n'est pas déjà compté dans la crête du mois.
+  expect(DEMO_MONTHS.at(-1).trips.map(({ kilos }) => kilos)).not.toContain(last.emissionsCo2);
+  expect(DEMO_TRIP_PLACE).toBeGreaterThan(0.5);
+  expect(DEMO_TRIP_PLACE).toBeLessThan(0.6);
 });
 
 // Une forme mal calculée donne des coordonnées NaN : l'objet disparaît sans erreur.

@@ -76,7 +76,7 @@ test('la phrase à trous applique les facteurs de l\'application', async () => {
   expect(amount()).toHaveTextContent('0 km');
 });
 
-test('sans 3D, l\'essai garde le graphique des mois en colonnes à plat', async () => {
+test('sans 3D, l\'essai garde les crêtes des mois, dessinées à plat', async () => {
   // jsdom n'a pas de WebGL : on arrive directement à la fin du récit.
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: -10000, height: 800, width: 1280 });
   renderApp();
@@ -86,6 +86,8 @@ test('sans 3D, l\'essai garde le graphique des mois en colonnes à plat', async 
   expect(lastMonth()).toHaveAccessibleName(/119 kg de CO₂$/);
   await userEvent.click(story().getByRole('radio', { name: 'Vélo' }));
   expect(lastMonth()).toHaveAccessibleName(/31,82 kg de CO₂$/);
+  // Une crête dessinée par mois.
+  expect(december.querySelectorAll('svg path')).toHaveLength(6);
   vi.restoreAllMocks();
 });
 

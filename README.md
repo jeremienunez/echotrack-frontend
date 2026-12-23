@@ -17,9 +17,11 @@ Deux couleurs Pantone seulement, définies dans `src/theme/colors.js` :
 
 Les neutres partent de Pantone 11-4201 Cloud Dancer (`#f0eee9`) et de Pantone Warm Gray 1 C (`#d7d2cb`). Les valeurs pour écran sont des équivalences : pour l'impression, se fier au nuancier.
 
-Le trajet de l'accueil passe par tous les modes de transport (`src/scene3d/route.js`). Au défilement, chaque véhicule (`vehicles.js`) se transforme en le suivant, dans son propre décor (`settings.js`), et la trace change de hauteur. À la fin, le graphique des mois devient un essai : la phrase à trous change la dernière colonne.
+Le trajet de l'accueil passe par tous les modes de transport (`src/scene3d/route.js`). Au défilement, chaque véhicule (`vehicles.js`) se transforme en le suivant, dans son propre décor (`settings.js`), et la trace change de hauteur. À la fin, la trace se déplie et devient un pic du graphique des mois, que la phrase à trous fait monter ou descendre.
 
-La 3D (Three.js) est chargée à part, après le texte. Sans WebGL, une image fixe et des colonnes à plat prennent sa place. Si l'appareil demande moins de mouvement, le récit passe d'une vue fixe à l'autre.
+Ce graphique est une suite de lignes de crête (`src/scene3d/ridge.js`), une par mois. Le mois va de gauche à droite et chaque trajet fait un pic à sa date : la hauteur du pic donne ses kilos, la surface de la crête le total du mois. Le tableau de bord entreprise ne reçoit que des totaux : il montre une seule colline par mois.
+
+La 3D (Three.js) est chargée à part, après le texte. Sans WebGL, une image fixe et des crêtes dessinées à plat prennent sa place. Si l'appareil demande moins de mouvement, le récit passe d'une vue fixe à l'autre.
 
 ## Technologies
 
