@@ -1,18 +1,16 @@
 // src/pages/DashboardEntreprise.js
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { AlertCircle, Search } from 'lucide-react';
 import DashboardLayout from '../components/DashboardLayout';
-import EmissionsChart from '../components/EmissionsChart';
-import Panel from '../components/Panel';
-import StatGrid from '../components/StatGrid';
+import MonthSummary from '../components/MonthSummary';
 import { Alert, AlertDescription } from '../components/ui/alert';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/input';
 import { fetchStats, fetchUsers, selectAdminStats, selectAdminUsers } from '../slices/adminSlice';
 import { logout, selectUser } from '../slices/authSlice';
-import { emissionsByMonth, formatMonth, formatNumber, formatTotal, totalEmissions } from '../utils/journeys';
-import { getDisplayName, getInitials } from '../utils/userDisplay';
+import { emissionsByMonth, formatMonth, formatMonthName, formatNumber, formatTotal, totalEmissions } from '../utils/journeys';
+import { getDisplayName } from '../utils/userDisplay';
 
 const ROLE_LABELS = {
   ADMIN: 'Admin',
@@ -22,105 +20,76 @@ const ROLE_LABELS = {
 
 const plural = (count, word) => `${formatNumber(count)} ${word}${count > 1 ? 's' : ''}`;
 
-const toStatistics = (stats) => {
-  if (!stats) return ['Utilisateurs', 'Véhicules', 'Trajets', 'Émissions totales'].map((label) => ({ label, value: '—' }));
-
-  return [
-    { label: 'Utilisateurs', value: formatNumber(stats.users.total), hint: plural(stats.users.active, 'actif') },
-    { label: 'Véhicules', value: formatNumber(stats.vehicles) },
-    {
-      label: 'Trajets',
-      value: formatNumber(stats.journeys.total),
-      hint: `${formatNumber(Math.round(stats.journeys.distance))} km parcourus`,
-    },
-    {
-      label: 'Émissions totales',
-      value: formatTotal(stats.journeys.emissionsCo2),
-      unit: 'kg',
-      hint: 'CO₂ estimé',
-    },
-  ];
+const toMonthDate = (month) => {
+  const [year, monthNumber] = month.split('-').map(Number);
+  return new Date(year, monthNumber - 1, 1);
 };
 
-const toChart = (stats) => stats?.monthly.map(({ month, emissionsCo2 }) => {
-  const [year, monthNumber] = month.split('-').map(Number);
-  return { month: formatMonth(new Date(year, monthNumber - 1, 1)), emissions: emissionsCo2 };
-}) ?? emissionsByMonth([]);
+const EMPTY_MONTHS = emissionsByMonth([]).map((month) => ({ ...month, trips: [] }));
+
+// Le dernier mois renvoyé par l'API est le mois en cours.
+const toMonths = (stats) => stats.monthly.map(({ month, emissionsCo2 }) => ({
+  month: formatMonth(toMonthDate(month)),
+  name: formatMonthName(toMonthDate(month)),
+  emissions: emissionsCo2,
+  // L'API ne donne que le total du mois : une seule colline, sans date.
+  trips: emissionsCo2 > 0 ? [{ place: 0.5, kilos: emissionsCo2, spread: 0.5 }] : [],
+}));
+
+const Totals = ({ stats: { users, vehicles, journeys } }) => (
+  <p className="mb-12 text-lg text-prune-500">
+    Depuis le début : {plural(users.active, 'compte')} actifs sur {formatNumber(users.total)}, {plural(vehicles, 'véhicule')}
+    , {plural(journeys.total, 'trajet')}, {formatNumber(Math.round(journeys.distance))} km
+    et <strong className="font-semibold text-prune-900">{formatTotal(journeys.emissionsCo2)} kg de CO₂</strong>.
+  </p>
+);
 
 const TopUsers = ({ stats }) => {
-  if (!stats) return <p className="py-6 text-sm text-gray-500">—</p>;
-  if (stats.topUsers.length === 0) return <p className="py-6 text-sm text-gray-500">Aucune émission enregistrée.</p>;
+  if (stats.topUsers.length === 0) return <p className="py-6 text-prune-500">Aucune émission enregistrée.</p>;
 
   const highest = stats.topUsers[0].emissionsCo2;
   return (
-    <ol className="space-y-4 text-sm">
-      {stats.topUsers.map((user) => (
+    <ol className="mt-4 space-y-6">
+      {stats.topUsers.map((user, index) => (
         <li key={user.id}>
           <div className="flex items-baseline justify-between gap-3">
-            <span className="min-w-0 break-words font-medium">{getDisplayName(user)}</span>
-            <span className="whitespace-nowrap font-semibold tabular-nums">{formatTotal(user.emissionsCo2)} kg</span>
+            <span className="min-w-0 break-words text-lg font-semibold">{getDisplayName(user)}</span>
+            <span className="chiffre whitespace-nowrap text-xl">{formatTotal(user.emissionsCo2)} kg</span>
           </div>
-          <div className="mt-1.5 h-2 rounded-full bg-gray-100">
-            <div
-              className="h-2 rounded-full bg-brand-500"
-              style={{ width: `${(user.emissionsCo2 / highest) * 100}%` }}
-            />
-          </div>
-          <p className="mt-1 text-gray-500">{plural(user.journeys, 'trajet')}</p>
+          <div
+            className="deroule mt-2 h-3 rounded-full bg-trace-500"
+            style={{ width: `${(user.emissionsCo2 / highest) * 100}%`, animationDelay: `${index * 70}ms` }}
+          />
         </li>
       ))}
     </ol>
   );
 };
 
-const Status = ({ isActive }) => (
-  <span className="inline-flex items-center gap-2 whitespace-nowrap">
-    <span className={`h-2 w-2 rounded-full ${isActive ? 'bg-brand-500' : 'bg-gray-300'}`} aria-hidden="true" />
-    <span>{isActive ? 'Actif' : 'Inactif'}</span>
-  </span>
-);
-
-const UsersTable = ({ users, emptyMessage }) => (
-  <table className="w-full text-left text-sm">
-    <thead className="border-b border-gray-200 text-gray-500">
+const UsersTable = ({ users }) => (
+  <table className="w-full text-left">
+    <thead className="sr-only">
       <tr>
-        <th scope="col" className="pb-3 font-medium">Nom</th>
-        <th scope="col" className="hidden pb-3 font-medium sm:table-cell">Rôle</th>
-        <th scope="col" className="hidden pb-3 text-right font-medium md:table-cell">Trajets</th>
-        <th scope="col" className="hidden pb-3 text-right font-medium md:table-cell">CO₂</th>
-        <th scope="col" className="pb-3 pl-6 font-medium">Statut</th>
+        <th scope="col">Compte</th>
+        <th scope="col">CO₂</th>
       </tr>
     </thead>
-    <tbody className="divide-y divide-gray-100">
+    <tbody className="divide-y divide-prune-100">
       {users.map((user) => (
-        <tr key={user.id}>
-          <td className="py-3 pr-4">
-            <div className="flex items-center gap-3">
-              <span
-                className="hidden h-9 w-9 flex-shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-semibold text-brand-800 sm:grid"
-                aria-hidden="true"
-              >
-                {getInitials(user)}
-              </span>
-              <div className="min-w-0">
-                <p className="break-words font-medium">{getDisplayName(user)}</p>
-                <p className="break-all text-gray-500">{user.email}</p>
-              </div>
-            </div>
+        <tr key={user.id} className={user.isActive ? '' : 'text-prune-500'}>
+          <td className="py-4 pr-4">
+            <p className="break-words text-lg font-semibold">{getDisplayName(user)}</p>
+            <p className="break-all text-prune-500">{user.email}</p>
+            <p className="text-prune-500">
+              <span>{ROLE_LABELS[user.role] ?? user.role}</span>
+              {!user.isActive && <>, <span>inactif</span></>}
+            </p>
           </td>
-          <td className="hidden py-3 pr-4 text-gray-600 sm:table-cell">{ROLE_LABELS[user.role] ?? user.role}</td>
-          <td className="hidden py-3 text-right tabular-nums text-gray-600 md:table-cell">{user.journeys?.length ?? 0}</td>
-          <td className="hidden whitespace-nowrap py-3 text-right font-semibold tabular-nums md:table-cell">
+          <td className="chiffre whitespace-nowrap py-4 text-right align-top text-xl">
             {formatTotal(totalEmissions(user.journeys ?? []))} kg
           </td>
-          <td className="py-3 pl-6"><Status isActive={user.isActive} /></td>
         </tr>
       ))}
-      {users.length === 0 && (
-        <tr>
-          <td colSpan="5" className="py-10 text-center text-gray-500">{emptyMessage}</td>
-        </tr>
-      )}
     </tbody>
   </table>
 );
@@ -131,6 +100,7 @@ const DashboardEntreprise = () => {
   const { stats, loading: statsLoading, error: statsError } = useSelector(selectAdminStats);
   const { users, total, page, totalPages, loading, error } = useSelector(selectAdminUsers);
   const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState(null); // null : le mois en cours
 
   useEffect(() => {
     dispatch(fetchStats());
@@ -147,6 +117,14 @@ const DashboardEntreprise = () => {
     `${getDisplayName(user)} ${user.email}`.toLowerCase().includes(needle)
   ));
 
+  const months = useMemo(() => (stats?.monthly.length ? toMonths(stats) : null), [stats]);
+  const chosen = selected ?? (months ?? EMPTY_MONTHS).length - 1;
+
+  let summaryCaption = 'Chargement des chiffres...';
+  if (months) summaryCaption = undefined;
+  else if (stats) summaryCaption = 'Aucun trajet pour le moment.';
+  else if (statsError) summaryCaption = 'Chiffres indisponibles.';
+
   let emptyMessage = 'Chargement des utilisateurs...';
   if (users) emptyMessage = 'Aucun utilisateur trouvé.';
   else if (error) emptyMessage = 'Utilisateurs indisponibles.';
@@ -155,73 +133,70 @@ const DashboardEntreprise = () => {
     <DashboardLayout
       user={sessionUser}
       onLogout={() => dispatch(logout())}
-      title="Tableau de bord entreprise"
-      description="Tous les comptes, leurs trajets et leurs émissions de CO₂."
       isBusy={loading || statsLoading}
+      summary={(
+        <MonthSummary
+          title="Tableau de bord entreprise"
+          months={months}
+          emptyMonths={EMPTY_MONTHS}
+          selected={chosen}
+          onSelect={setSelected}
+          caption={summaryCaption}
+        />
+      )}
     >
       {(error || statsError) && (
-        <Alert variant="destructive" className="mb-6 flex-wrap">
+        <Alert variant="destructive" className="mb-6 flex-wrap !bg-prune-50">
           <AlertCircle className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
           <AlertDescription>{error || `Chiffres indisponibles. ${statsError}`}</AlertDescription>
-          <Button variant="secondary" className="ml-auto" onClick={retry}>Réessayer</Button>
+          <Button onClick={retry}>Réessayer</Button>
         </Alert>
       )}
 
-      <StatGrid stats={toStatistics(stats)} />
+      {stats && (
+        <>
+          <Totals stats={stats} />
+          <section className="mb-16">
+            <h2 className="titre text-2xl">Qui émet le plus</h2>
+            <TopUsers stats={stats} />
+          </section>
+        </>
+      )}
 
-      <div className="mb-6 grid gap-6 lg:grid-cols-3">
-        <Panel title="Émissions par mois" description="kg de CO₂, six derniers mois" className="lg:col-span-2">
-          <EmissionsChart data={toChart(stats)} />
-        </Panel>
-        <Panel title="Plus fortes émissions" description="Total par utilisateur">
-          <TopUsers stats={stats} />
-        </Panel>
-      </div>
-
-      <Panel
-        title="Comptes"
-        action={(
+      <section>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-4">
+          <h2 className="titre text-2xl">Comptes</h2>
           <div className="relative w-full sm:w-72">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+            <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-prune-500" aria-hidden="true" />
             <Input
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Rechercher sur cette page"
+              placeholder={totalPages > 1 ? 'Rechercher sur cette page' : 'Rechercher'}
               aria-label="Rechercher un utilisateur sur cette page"
-              className="pl-9"
+              className="!pl-12"
             />
           </div>
-        )}
-      >
-        <UsersTable users={shownUsers} emptyMessage={emptyMessage} />
+        </div>
 
-        {users && (
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-5">
-            <p className="text-sm text-gray-500">
-              {`${plural(total, 'utilisateur')}, page ${page} sur ${Math.max(totalPages, 1)}`}
-            </p>
+        {shownUsers.length > 0
+          ? <UsersTable users={shownUsers} />
+          : <p className="py-8 text-lg text-prune-500">{emptyMessage}</p>}
+
+        {users && totalPages > 1 && (
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-prune-500">{`${plural(total, 'utilisateur')}, page ${page} sur ${totalPages}`}</p>
             <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={loading || page <= 1}
-                onClick={() => dispatch(fetchUsers(page - 1))}
-              >
+              <Button type="button" variant="secondary" disabled={loading || page <= 1} onClick={() => dispatch(fetchUsers(page - 1))}>
                 Précédent
               </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={loading || page >= totalPages}
-                onClick={() => dispatch(fetchUsers(page + 1))}
-              >
+              <Button type="button" variant="secondary" disabled={loading || page >= totalPages} onClick={() => dispatch(fetchUsers(page + 1))}>
                 Suivant
               </Button>
             </div>
           </div>
         )}
-      </Panel>
+      </section>
     </DashboardLayout>
   );
 };

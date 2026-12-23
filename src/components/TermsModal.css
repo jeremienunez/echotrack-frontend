@@ -6,7 +6,7 @@
     left: 0;
     width: 100%;
     height: 100%;
-    background-color: rgba(0, 0, 0, 0.5);
+    background-color: rgba(31, 16, 29, 0.5);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -19,24 +19,30 @@
     max-width: 800px;
     max-height: 90vh;
     overflow-y: auto;
-    border-radius: 8px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    border-radius: 32px;
   }
   
   .modal-header {
-    padding: 16px;
-    border-bottom: 1px solid #ddd;
+    padding: 24px;
+    border-bottom: 1px solid #e4e0da;
   }
   
   .modal-header h2 {
     margin: 0;
+    font-family: 'Sora Variable', sans-serif;
+    letter-spacing: -0.04em;
+    font-weight: 600;
+    font-size: 24px;
+    line-height: 1.1;
   }
   
   .modal-body {
-    padding: 16px;
+    padding: 24px;
   }
   
   .terms-content h3 {
+    font-weight: 700;
+    font-size: 18px;
     margin-top: 24px;
     margin-bottom: 8px;
   }
@@ -55,8 +61,8 @@
   }
   
   .modal-footer {
-    padding: 16px;
-    border-top: 1px solid #ddd;
+    padding: 24px;
+    border-top: 1px solid #e4e0da;
     display: flex;
     justify-content: flex-end;
     gap: 10px;
@@ -66,17 +72,19 @@
   .button-primary {
     padding: 10px 20px;
     border: none;
-    border-radius: 8px;
+    border-radius: 99px;
+    min-height: 44px;
+    font-weight: 600;
     cursor: pointer;
   }
   
   .button-secondary {
-    background-color: #f3f4f6;
-    color: #000;
+    background-color: #e4e0da;
+    color: #41273b;
   }
   
   .button-primary {
-    background-color: #1e7a47;
+    background-color: #41273b;
     color: #fff;
   }
   

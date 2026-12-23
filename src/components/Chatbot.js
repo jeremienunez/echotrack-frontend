@@ -49,7 +49,7 @@ const PhraseCarousel = ({ phrases, onClick }) => {
               ? 'opacity-0 translate-y-8' 
               : 'opacity-100 translate-y-0'
             }
-            bg-green-600/60 hover:bg-green-600/70 text-green-50 rounded-2xl px-6 py-3 
+            bg-prune-900 hover:bg-prune-700 text-white rounded-2xl px-6 py-3 
             backdrop-blur-sm text-sm line-clamp-2 min-h-[48px] flex items-center justify-center
             shadow-sm hover:shadow-md`}
         >
@@ -71,16 +71,16 @@ const formatBotMessage = (text) => {
   let message = escapeHtml(text);
 
   // Formatage des titres
-  message = message.replace(/\*\*(.*?)\*\*/g, '<span class="font-bold text-green-700">$1</span>');
+  message = message.replace(/\*\*(.*?)\*\*/g, '<span class="font-bold text-prune-900">$1</span>');
   
   // Formatage des sous-sections
-  message = message.replace(/\*\*\*(.*?)\*\*\*/g, '<span class="font-semibold text-green-600">$1</span>');
+  message = message.replace(/\*\*\*(.*?)\*\*\*/g, '<span class="font-semibold text-prune-900">$1</span>');
   
   // Conversion des listes avec puces
-  message = message.replace(/\* (.*?)(\n|$)/g, '<div class="flex items-center gap-2 my-1"><div class="w-1.5 h-1.5 bg-green-500 rounded-full"></div><span>$1</span></div>');
+  message = message.replace(/\* (.*?)(\n|$)/g, '<div class="flex items-center gap-2 my-1"><div class="w-1.5 h-1.5 bg-trace-500 rounded-full"></div><span>$1</span></div>');
 
   // Conversion des listes numérotées
-  message = message.replace(/(\d+)\. (.*?)(\n|$)/g, '<div class="flex items-start gap-2 my-1"><span class="min-w-[24px] h-6 flex items-center justify-center bg-green-100 rounded-full text-sm">$1</span><span>$2</span></div>');
+  message = message.replace(/(\d+)\. (.*?)(\n|$)/g, '<div class="flex items-start gap-2 my-1"><span class="min-w-[24px] h-6 flex items-center justify-center bg-prune-100 rounded-full text-sm">$1</span><span>$2</span></div>');
 
   return (
     <div 
@@ -232,11 +232,11 @@ const Chatbot = () => {
               transform: window.innerWidth <= 768 ? 'translateX(-50%)' : 'none',
             }}
           >
-            <div className="absolute -top-20 -left-20 w-40 h-40 bg-green-500/20 rounded-full blur-xl"></div>
-            <div className="absolute -bottom-20 -right-20 w-40 h-40 bg-green-500/20 rounded-full blur-xl"></div>
+            <div className="absolute -top-20 -left-20 w-40 h-40 bg-prune-300/30 rounded-full blur-xl"></div>
+            <div className="absolute -bottom-20 -right-20 w-40 h-40 bg-prune-300/30 rounded-full blur-xl"></div>
 
             {/* Header du Chatbot avec handle de glisser seulement sur les grands écrans */}
-            <div className="bg-gradient-to-r from-green-500/90 to-green-600/90 backdrop-blur-sm p-4 flex justify-between items-center rounded-t-[40px] cursor-move drag-handle">
+            <div className="bg-prune-900 backdrop-blur-sm p-4 flex justify-between items-center rounded-t-[40px] cursor-move drag-handle">
               <div className="flex items-center gap-2">
                 <div className="bg-white/20 p-2 rounded-full">
                   <MessageCircle className="text-white" size={20} />
@@ -265,16 +265,16 @@ const Chatbot = () => {
                   key={idx}
                   className={`max-w-[80%] p-4 ${
                     msg.sender === 'bot'
-                      ? 'bg-gray-100/95 rounded-t-[20px] rounded-br-[20px] rounded-bl-[5px] mr-auto'
-                      : 'bg-green-600/95 text-white rounded-t-[20px] rounded-bl-[20px] rounded-br-[5px] ml-auto'
+                      ? 'bg-prune-100/95 rounded-t-[20px] rounded-br-[20px] rounded-bl-[5px] mr-auto'
+                      : 'bg-prune-900 text-white rounded-t-[20px] rounded-bl-[20px] rounded-br-[5px] ml-auto'
                   } shadow-lg backdrop-blur-sm`}
                 >
                   {msg.sender === 'bot' ? formatBotMessage(msg.text) : msg.text}
                 </div>
               ))}
               {loading && (
-                <div className="bg-gray-100/95 rounded-t-[20px] rounded-br-[20px] rounded-bl-[5px] p-4 max-w-[80%] animate-pulse shadow-lg backdrop-blur-sm">
-                  <div className="h-4 bg-gray-200/90 rounded-full w-12"></div>
+                <div className="bg-prune-100/95 rounded-t-[20px] rounded-br-[20px] rounded-bl-[5px] p-4 max-w-[80%] animate-pulse shadow-lg backdrop-blur-sm">
+                  <div className="h-4 bg-prune-200/90 rounded-full w-12"></div>
                 </div>
               )}
             </div>
@@ -296,14 +296,14 @@ const Chatbot = () => {
                   onChange={e => setUserInput(e.target.value)}
                   onKeyPress={e => e.key === 'Enter' && !loading && sendMessage()}
                   placeholder="Écrivez votre message..."
-                  className="flex-1 bg-transparent px-3 py-1.5 focus:outline-none text-base text-gray-800"
+                  className="flex-1 bg-transparent px-3 py-1.5 focus:outline-none text-base text-prune-900"
                   disabled={loading}
                   aria-label="Saisir votre message"
                 />
                 <button
                   onClick={() => sendMessage()}
                   disabled={loading}
-                  className="bg-green-600/90 hover:bg-green-700/90 text-white p-2 rounded-full transition-colors shadow-lg disabled:bg-gray-400/90"
+                  className="bg-prune-900 hover:bg-prune-700 text-white p-2 rounded-full transition-colors shadow-lg disabled:bg-prune-400/90"
                   aria-label="Envoyer le message"
                 >
                   <Send size={18} />
@@ -322,10 +322,10 @@ const Chatbot = () => {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.5 }}
             onClick={() => setIsOpen(true)}
-            className="bg-gradient-to-r from-green-500/90 to-green-600/90 text-white p-4 rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-110 relative group"
+            className="bg-prune-900 text-white p-4 rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-110 relative group"
             aria-label="Ouvrir le chatbot"
           >
-            <div className="absolute inset-0 bg-green-400/80 rounded-full blur-lg opacity-50 group-hover:opacity-70 transition-opacity"></div>
+            <div className="absolute inset-0 bg-prune-300/30 rounded-full blur-lg opacity-50 group-hover:opacity-70 transition-opacity"></div>
             <MessageCircle size={24} className="relative z-10" />
           </motion.button>
         )}

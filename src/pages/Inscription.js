@@ -60,11 +60,10 @@ const Inscription = () => {
   return (
     <AuthLayout
       title="Créer un compte"
-      description="Pour enregistrer vos trajets et suivre leur CO₂."
       footer={(
         <>
           Déjà inscrit ?{' '}
-          <Link to="/connexion" className="font-semibold text-brand-700 hover:underline">Se connecter</Link>
+          <Link to="/connexion" className="font-semibold text-prune-900 underline underline-offset-4">Se connecter</Link>
         </>
       )}
     >
@@ -81,7 +80,7 @@ const Inscription = () => {
               autoComplete="new-password"
             />
 
-            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+            {error && <p role="alert" className="font-semibold text-trace-700">{error}</p>}
 
             <Button type="submit" className="w-full" disabled={isSubmitting || loading}>
               {isSubmitting || loading ? 'Inscription en cours...' : 'Créer un compte'}

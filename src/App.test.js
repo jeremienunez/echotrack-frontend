@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from './test/helpers';
 
@@ -6,9 +6,10 @@ test('affiche la page d\'accueil avec ses accès au compte', () => {
   renderApp();
 
   expect(
-    screen.getByRole('heading', { level: 1, name: /trajets de votre flotte/i })
+    screen.getByRole('heading', { level: 1, name: 'Chaque trajet laisse une trace.' })
   ).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Connexion' })).toHaveAttribute('href', '/connexion');
+  expect(screen.getByRole('link', { name: 'Commencer' })).toHaveAttribute('href', '/inscription');
   expect(screen.getByRole('link', { name: 'Créer un compte' })).toHaveAttribute('href', '/inscription');
 });
 
@@ -55,22 +56,47 @@ test('le lien de confidentialité ouvre la partie données personnelles, sans qu
   scrollIntoView.mockRestore();
 });
 
-test('le calculateur applique les facteurs de l\'application à la distance choisie', () => {
+const story = () => within(screen.getByRole('region', { name: 'Du trajet au bilan' }));
+
+test('la phrase à trous applique les facteurs de l\'application', async () => {
+  renderApp();
+  const amount = () => document.querySelector('[aria-live="polite"]');
+  expect(amount()).toHaveTextContent('470 km × 0,185 = 86,95 kg de CO₂');
+
+  fireEvent.change(screen.getByLabelText('Distance (km)'), { target: { value: '100' } });
+  expect(amount()).toHaveTextContent('18,5 kg');
+
+  await userEvent.click(story().getByRole('radio', { name: 'Train' }));
+  expect(amount()).toHaveTextContent('100 km × 0,089 = 8,9 kg de CO₂');
+  await userEvent.click(story().getByRole('radio', { name: 'Vélo' }));
+  expect(amount()).toHaveTextContent('= 0 kg');
+
+  // Une distance effacée ne casse rien.
+  fireEvent.change(screen.getByLabelText('Distance (km)'), { target: { value: '' } });
+  expect(amount()).toHaveTextContent('0 km');
+});
+
+test('sans 3D, l\'essai garde les crêtes des mois, dessinées à plat', async () => {
+  // jsdom n'a pas de WebGL : on arrive directement à la fin du récit.
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: -10000, height: 800, width: 1280 });
   renderApp();
 
-  fireEvent.change(screen.getByLabelText('Distance du trajet'), { target: { value: '100' } });
-
-  expect(screen.getByText('En voiture').nextSibling).toHaveTextContent('18,5 kg');
-  expect(screen.getByText('Train').nextSibling).toHaveTextContent('8,9 kg');
-  expect(screen.getByText('À vélo').nextSibling).toHaveTextContent('0 kg');
+  const december = await screen.findByRole('group', { name: 'Choisir un mois' });
+  const lastMonth = () => within(december).getAllByRole('button').at(-1);
+  expect(lastMonth()).toHaveAccessibleName(/119 kg de CO₂$/);
+  await userEvent.click(story().getByRole('radio', { name: 'Vélo' }));
+  expect(lastMonth()).toHaveAccessibleName(/31,82 kg de CO₂$/);
+  // Une crête dessinée par mois.
+  expect(december.querySelectorAll('svg path')).toHaveLength(6);
+  vi.restoreAllMocks();
 });
 
 test('l\'accueil ne propose rien qui ne marche pas', () => {
   renderApp();
 
-  // Le seul champ est le curseur du calculateur : ni contact, ni newsletter sans route dans l'API.
-  expect(document.querySelectorAll('form')).toHaveLength(0);
-  expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+  // Ni contact, ni newsletter sans route dans l'API : les seuls champs de texte sont l'essai de saisie, sans envoi.
+  expect(screen.getAllByRole('textbox')).toEqual([screen.getByLabelText('Départ'), screen.getByLabelText('Arrivée')]);
+  expect(document.querySelectorAll('[type="submit"]')).toHaveLength(0);
   expect(screen.queryByRole('button', { name: 'Ouvrir le chatbot' })).not.toBeInTheDocument();
 });
 
@@ -81,5 +107,29 @@ test('une adresse inconnue affiche une page dédiée qui ramène à l\'accueil',
   await userEvent.click(screen.getByRole('link', { name: /retour à l'accueil/i }));
 
   expect(window.location.pathname).toBe('/');
-  expect(screen.getByRole('heading', { level: 1, name: /trajets de votre flotte/i })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Chaque trajet laisse une trace.' })).toBeInTheDocument();
+});
+
+test('l\'animation passe par chaque véhicule au défilement, sans bouton', () => {
+  renderApp();
+
+  ['En voiture', 'En bus', 'En train', 'En avion', 'À vélo', 'À pied'].forEach((start) => {
+    expect(story().getByRole('heading', { name: new RegExp(`^${start}, `) })).toBeInTheDocument();
+  });
+  // Les seuls choix de véhicule sont ceux de l'essai.
+  expect(story().getAllByRole('radio').every(({ name }) => name === 'demo-mode')).toBe(true);
+  expect(story().getByText('Trajet d\'exemple')).toBeInTheDocument();
+});
+
+describe('avec moins de mouvement', () => {
+  afterEach(() => { delete window.matchMedia; });
+
+  test('le récit garde ses textes et montre une vue fixe à la fois', () => {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    renderApp();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Chaque trajet laisse une trace.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Toute la trace, d\'un seul regard.' })).toBeInTheDocument();
+    expect(document.querySelector('picture img')).toHaveAttribute('alt', '');
+  });
 });

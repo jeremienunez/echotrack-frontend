@@ -2,15 +2,16 @@ import React from 'react';
 import { cn } from './utils';
 
 const VARIANTS = {
-  default: 'bg-brand-700 text-white hover:bg-brand-800',
-  secondary: 'border border-gray-300 bg-white text-gray-900 hover:bg-gray-50',
-  ghost: 'text-brand-700 hover:bg-brand-50',
+  default: 'bg-prune-900 text-white hover:bg-prune-700',
+  light: 'bg-white text-prune-900 hover:bg-prune-100',
+  secondary: 'bg-prune-100 text-prune-900 hover:bg-prune-200',
+  ghost: 'text-prune-900 underline-offset-4 hover:underline',
 };
 
 export const buttonClass = (variant = 'default', className) => cn(
-  'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5',
-  'text-sm font-semibold transition-colors',
-  'disabled:cursor-not-allowed disabled:opacity-50',
+  'inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6',
+  'text-base font-semibold transition active:scale-[0.97]',
+  'disabled:cursor-not-allowed disabled:opacity-40',
   VARIANTS[variant],
   className
 );

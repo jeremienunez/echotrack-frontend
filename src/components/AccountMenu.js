@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, LogOut } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { getDisplayName, getInitials } from '../utils/userDisplay';
 import { useEscapeKey } from '../utils/useEscapeKey';
 
-const AccountMenu = ({ user, onLogout }) => {
+const ITEM = 'flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 text-left hover:bg-prune-50';
+
+// items : [{ label, Icon, onClick }], au-dessus de la déconnexion.
+const AccountMenu = ({ user, onLogout, items = [] }) => {
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef(null);
   const close = () => setIsOpen(false);
@@ -25,32 +28,37 @@ const AccountMenu = ({ user, onLogout }) => {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 rounded-full p-1 pr-2 hover:bg-gray-100"
+        className="grid h-12 w-12 place-items-center rounded-full bg-prune-900 font-display text-sm font-semibold text-white hover:bg-prune-700"
         aria-label="Mon compte"
         aria-expanded={isOpen}
       >
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800">
-          {getInitials(user)}
-        </span>
-        <ChevronDown className="h-4 w-4 text-gray-500" aria-hidden="true" />
+        {getInitials(user)}
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-64 rounded-xl border border-gray-200 bg-white shadow-lg">
-          <div className="border-b border-gray-100 px-4 py-3">
-            <p className="break-words text-sm font-semibold">{getDisplayName(user)}</p>
-            <p className="break-words text-sm text-gray-500">{user?.email}</p>
+        <div className="arrive absolute right-0 z-50 mt-2 w-72 rounded-3xl bg-white p-2 shadow-xl shadow-prune-900/15">
+          <div className="px-4 py-3">
+            <p className="break-words font-semibold">{getDisplayName(user)}</p>
+            <p className="break-words text-prune-500">{user?.email}</p>
           </div>
-          <div className="p-1">
+          {items.map(({ label, Icon, onClick }) => (
             <button
+              key={label}
               type="button"
-              onClick={onLogout}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+              className={ITEM}
+              onClick={() => {
+                close();
+                onClick();
+              }}
             >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              Se déconnecter
+              <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+              {label}
             </button>
-          </div>
+          ))}
+          <button type="button" onClick={onLogout} className={ITEM}>
+            <LogOut className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            Se déconnecter
+          </button>
         </div>
       )}
     </div>

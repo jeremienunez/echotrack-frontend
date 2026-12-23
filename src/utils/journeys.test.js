@@ -1,5 +1,5 @@
 import {
-  calculateEmissions, countThisMonth, emissionsByMonth, formatDuration, formatTotal, monthlyChange, sortByMostRecent, totalEmissions
+  calculateEmissions, countThisMonth, emissionsByMonth, formatDuration, formatTotal, monthlyChange, sortByMostRecent, toPeaks, totalEmissions
 } from './journeys';
 
 const NOW = new Date(2026, 0, 15, 12);
@@ -59,4 +59,11 @@ test('trie du plus récent au plus ancien sans modifier la liste', () => {
 
 test.each([[45, '45 min'], [60, '1 h 00'], [125, '2 h 05']])('%s minutes s\'affichent « %s »', (minutes, expected) => {
   expect(formatDuration(minutes)).toBe(expected);
+});
+
+test('un trajet devient un pic à sa date, un trajet sans CO₂ n\'en fait pas', () => {
+  const peaks = toPeaks([
+    { startTime: '2026-12-01T12:00:00', emissionsCo2: 4 }, { startTime: '2026-12-31T12:00:00', emissionsCo2: 9 }, { startTime: '2026-12-10T12:00:00', emissionsCo2: 0 },
+  ]);
+  expect(peaks).toEqual([{ place: 0, kilos: 4, name: 'le 1er' }, { place: 1, kilos: 9, name: 'le 31' }]);
 });

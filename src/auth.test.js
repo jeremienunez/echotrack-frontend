@@ -116,7 +116,7 @@ describe('connexion', () => {
     await logIn();
 
     await arriveOn('/dashboard-utilisateur');
-    expect(await screen.findByRole('heading', { name: 'Bonjour lea' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Mes trajets' })).toBeInTheDocument();
     expect(calls[0].body).toEqual({ email: 'lea@exemple.test', password: PASSWORD });
   });
 
@@ -131,7 +131,7 @@ describe('connexion', () => {
     await logIn();
 
     await arriveOn('/dashboard-entreprise');
-    expect(screen.getByRole('heading', { name: 'Tableau de bord entreprise' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Tableau de bord entreprise' })).toBeInTheDocument();
   });
 
   test('affiche le refus de l\'API quand les identifiants sont faux', async () => {
@@ -201,7 +201,7 @@ describe('session', () => {
     await logIn();
     await arriveOn('/dashboard-utilisateur');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Mon compte' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Mon compte' }));
     await userEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
 
     await arriveOn('/connexion');

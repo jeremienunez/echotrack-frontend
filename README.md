@@ -4,34 +4,28 @@ Interface web d'EchoTrack, une application de suivi des trajets et de leurs émi
 
 L'API est dans un dépôt séparé : [echo-track-backend](https://github.com/jeremienunez/echo-track-backend).
 
-![Page d'accueil d'EchoTrack](src/assets/captures/accueil.webp)
+![La scène d'accueil : une voiture laisse derrière elle une trace de CO₂](src/assets/scene/route.jpg)
 
-## Captures d'écran
+## Le principe
 
-Prises sur l'application lancée avec sa vraie API, remplie de données de démonstration.
+Chaque trajet laisse une trace. Sa longueur est la distance, sa hauteur le CO₂ par kilomètre, donc sa surface est le CO₂ du trajet. La même trace se retrouve dans la scène 3D de l'accueil, dans la saisie et dans la liste des trajets.
 
-### Tableau de bord utilisateur
+Deux couleurs Pantone seulement, définies dans `src/theme/colors.js` :
 
-![Tableau de bord utilisateur : chiffres du mois, émissions par mois, véhicules et derniers trajets](src/assets/captures/tableau-utilisateur.webp)
+- **Pantone 7449 C** (`#41273b`), prune : l'interface et les véhicules.
+- **Pantone Warm Red C** (`#f9423a`) : le CO₂ et le logo, rien d'autre.
 
-### Tableau de bord entreprise
+Les neutres partent de Pantone 11-4201 Cloud Dancer (`#f0eee9`) et de Pantone Warm Gray 1 C (`#d7d2cb`). Les valeurs pour écran sont des équivalences : pour l'impression, se fier au nuancier.
 
-![Tableau de bord entreprise : totaux, émissions par mois et utilisateurs qui émettent le plus](src/assets/captures/tableau-entreprise.webp)
+Le trajet de l'accueil passe par tous les modes de transport (`src/scene3d/route.js`). Au défilement, chaque véhicule (`vehicles.js`) se transforme en le suivant, dans son propre décor (`settings.js`), et la trace change de hauteur. À la fin, la trace se déplie et devient un pic du graphique des mois, que la phrase à trous fait monter ou descendre.
 
-### Ajout d'un trajet
+Ce graphique est une suite de lignes de crête (`src/scene3d/ridge.js`), une par mois. Le mois va de gauche à droite et chaque trajet fait un pic à sa date : la hauteur du pic donne ses kilos, la surface de la crête le total du mois. Le tableau de bord entreprise ne reçoit que des totaux : il montre une seule colline par mois.
 
-![Fenêtre d'ajout d'un trajet, avec l'estimation de CO₂](src/assets/captures/ajout-trajet.webp)
-
-### Sur téléphone
-
-<p>
-  <img src="src/assets/captures/accueil-mobile.webp" width="260" alt="Page d'accueil sur un téléphone">
-  <img src="src/assets/captures/tableau-utilisateur-mobile.webp" width="260" alt="Tableau de bord utilisateur sur un téléphone">
-</p>
+La 3D (Three.js) est chargée à part, après le texte. Sans WebGL, une image fixe et des crêtes dessinées à plat prennent sa place. Si l'appareil demande moins de mouvement, le récit passe d'une vue fixe à l'autre.
 
 ## Technologies
 
-React 18, React Router 7, Redux Toolkit, Formik et Yup, Tailwind CSS 3, Recharts, Vite 8, Vitest et Testing Library, oxlint.
+React 18, React Router 7, Redux Toolkit, Formik et Yup, Tailwind CSS 3, Three.js, Vite 8, Vitest et Testing Library, oxlint.
 
 ## Démarrer
 
@@ -65,7 +59,7 @@ Toute variable `REACT_APP_*` est écrite en clair dans le JavaScript envoyé au 
 | Inscription, connexion, déconnexion, session expirée | Relié à l'API |
 | Tableau de bord utilisateur : profil, trajets, émissions, véhicules (ajouter, supprimer) | Relié à l'API |
 | Tableau de bord entreprise (rôle `ADMIN`) : totaux, émissions par mois, plus fortes émissions, liste des comptes | Relié à l'API, en lecture seule |
-| Calculateur de la page d'accueil | Même calcul que l'ajout d'un trajet |
+| Essai de saisie de la page d'accueil | Même phrase à trous et même calcul que l'ajout d'un trajet, sans enregistrement |
 | Assistant de discussion | Affiché seulement avec une clé Gemini |
 | Mot de passe oublié | Pas encore disponible, l'interface le dit |
 
@@ -95,6 +89,9 @@ src/
   services/     appels à l'API
   slices/       état Redux
   utils/        fonctions et hooks partagés
-  assets/       captures d'écran
+  theme/        couleurs du site, lues par Tailwind et par la 3D
+  scene3d/      scènes Three.js : le pays, les véhicules, les décors, les mois, le logo
+  data/         trajets d'exemple de l'accueil
+  assets/       images fixes de la scène
   test/         fausse couche HTTP et aides pour les tests
 ```

@@ -3,14 +3,14 @@ import { cn } from './utils';
 
 export const Alert = ({ children, className, variant = 'default' }) => {
   const variants = {
-    default: 'bg-gray-50 border-gray-200 text-gray-800',
-    destructive: 'bg-red-50 border-red-200 text-red-700',
+    default: 'bg-prune-50',
+    destructive: 'bg-white text-prune-900',
   };
 
   return (
     <div
       role={variant === 'destructive' ? 'alert' : 'status'}
-      className={cn('flex items-center gap-3 rounded-lg border p-4', variants[variant], className)}
+      className={cn('flex items-center gap-3 rounded-3xl p-5', variants[variant], className)}
     >
       {children}
     </div>
@@ -18,5 +18,5 @@ export const Alert = ({ children, className, variant = 'default' }) => {
 };
 
 export const AlertDescription = ({ children, className }) => (
-  <div className={cn('text-sm', className)}>{children}</div>
+  <div className={cn('min-w-0 flex-1', className)}>{children}</div>
 );

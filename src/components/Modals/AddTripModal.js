@@ -1,58 +1,43 @@
 // src/components/Modals/AddTripModal.js
 
 import React, { useState } from 'react';
-import { Leaf, AlertCircle } from 'lucide-react';
-import { fieldClass, Input } from '../ui/input';
+import { AlertCircle, ExternalLink } from 'lucide-react';
+import TripSentence from '../TripSentence';
+import { Input } from '../ui/input';
 import { Button } from '../ui/Button';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '../ui/dialog';
+import { Dialog, DialogFooter } from '../ui/dialog';
 import { Alert, AlertDescription } from '../ui/alert';
-import { calculateEmissions, formatNumber, TRAVEL_MODES } from '../../utils/journeys';
-import { getEmbedMapUrl } from '../../utils/googleMaps';
+import { calculateEmissions } from '../../utils/journeys';
+import { getDirectionsLink, getEmbedMapUrl } from '../../utils/googleMaps';
+import { toFieldValue } from '../../utils/tripPhrase';
 
-const EMPTY_FORM = {
-  origin: '',
-  destination: '',
-  startTime: '',
-  duration: '',
-  distance: '',
-  travelMode: 'DRIVING',
-};
+const FIELDS = ['origin', 'destination', 'startTime', 'duration', 'distance', 'travelMode'];
+
+// L'heure proposée est celle de maintenant : elle se lit et se corrige avant d'enregistrer.
+const toForm = (draft) => ({
+  ...Object.fromEntries(FIELDS.map((field) => [field, draft?.[field] ?? ''])),
+  startTime: draft?.startTime || toFieldValue(new Date()),
+  travelMode: draft?.travelMode ?? 'DRIVING',
+});
 
 const TITLE_ID = 'add-trip-title';
 
+// draft : trajet déjà lu dans une phrase, à vérifier avant d'enregistrer.
 // onAddTrip reçoit le trajet au format de l'API. Il peut renvoyer une promesse :
 // si elle est rejetée avec un texte, ce texte est affiché et la saisie est gardée.
-export const AddTripModal = ({ isOpen, onClose, onAddTrip }) => {
-  const [form, setForm] = useState(EMPTY_FORM);
+export const AddTripModal = ({ draft, onClose, onAddTrip }) => {
+  const [form, setForm] = useState(() => toForm(draft));
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const distance = Number(form.distance);
-  const duration = Number(form.duration);
-  const emissions = distance > 0 ? calculateEmissions(distance, form.travelMode) : null;
-  const mapUrl = getEmbedMapUrl(form);
-
-  const handleChange = (event) => {
-    const { name, value } = event.target;
-    setForm((previous) => ({ ...previous, [name]: value }));
-  };
-
-  const handleClose = () => {
-    setForm(EMPTY_FORM);
-    setError('');
-    onClose();
-  };
+  const hasRoute = Boolean(form.origin.trim() && form.destination.trim());
+  const mapUrl = hasRoute ? getEmbedMapUrl(form) : null;
+  const change = (values) => setForm((previous) => ({ ...previous, ...values }));
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     const start = new Date(form.startTime);
+    const [distance, duration] = [Number(form.distance), Number(form.duration)];
 
     setError('');
     setIsSaving(true);
@@ -62,144 +47,85 @@ export const AddTripModal = ({ isOpen, onClose, onAddTrip }) => {
         endTime: new Date(start.getTime() + duration * 60000).toISOString(),
         distance,
         duration,
-        emissionsCo2: emissions,
+        emissionsCo2: calculateEmissions(distance, form.travelMode),
         startLocation: form.origin.trim(),
         endLocation: form.destination.trim(),
       });
-      handleClose();
+      onClose();
     } catch (reason) {
       setError(typeof reason === 'string' ? reason : 'Le trajet n\'a pas pu être enregistré. Veuillez réessayer.');
-    } finally {
       setIsSaving(false);
     }
   };
 
   return (
-    <Dialog open={isOpen} onClose={handleClose} labelledBy={TITLE_ID} className="max-w-3xl">
+    <Dialog open onClose={onClose} labelledBy={TITLE_ID} className="max-w-3xl !bg-prune-50">
       <form onSubmit={handleSubmit}>
-        <DialogContent className="max-h-[80vh] overflow-y-auto px-1">
-          <DialogHeader>
-            <DialogTitle id={TITLE_ID}>Ajouter un trajet</DialogTitle>
-            <DialogDescription>
-              L'estimation de CO₂ s'affiche dès que la distance est remplie.
-            </DialogDescription>
-          </DialogHeader>
+        <h2 id={TITLE_ID} className="mb-4 text-prune-500">Nouveau trajet</h2>
 
-          {error && (
-            <Alert variant="destructive" className="mb-4">
-              <AlertCircle className="h-5 w-5 flex-shrink-0" />
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+        <TripSentence id="trip" trip={form} onChange={change} />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="trip-origin" className="block text-sm font-medium mb-1">Départ</label>
-              <Input
-                id="trip-origin"
-                name="origin"
-                value={form.origin}
-                onChange={handleChange}
-                placeholder="Adresse de départ"
-                pattern=".*\S.*"
-                maxLength={255}
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="trip-destination" className="block text-sm font-medium mb-1">Arrivée</label>
-              <Input
-                id="trip-destination"
-                name="destination"
-                value={form.destination}
-                onChange={handleChange}
-                placeholder="Adresse d'arrivée"
-                pattern=".*\S.*"
-                maxLength={255}
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="trip-start" className="block text-sm font-medium mb-1">Date et heure de départ</label>
-              <Input
-                id="trip-start"
-                name="startTime"
-                type="datetime-local"
-                value={form.startTime}
-                onChange={handleChange}
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="trip-duration" className="block text-sm font-medium mb-1">Durée (minutes)</label>
-              <Input
-                id="trip-duration"
-                name="duration"
-                type="number"
-                min="1"
-                step="1"
-                value={form.duration}
-                onChange={handleChange}
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="trip-distance" className="block text-sm font-medium mb-1">Distance (km)</label>
-              <Input
-                id="trip-distance"
-                name="distance"
-                type="number"
-                min="0.1"
-                step="0.1"
-                value={form.distance}
-                onChange={handleChange}
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="trip-mode" className="block text-sm font-medium mb-1">Mode de transport</label>
-              <select
-                id="trip-mode"
-                name="travelMode"
-                value={form.travelMode}
-                onChange={handleChange}
-                className={fieldClass}
-              >
-                {TRAVEL_MODES.map(({ value, label }) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {emissions !== null && (
-            <div className="mt-6 p-4 bg-gray-50 rounded-lg">
-              <div className="flex items-center gap-2">
-                <Leaf className="w-5 h-5 text-brand-700" />
-                <span className="text-sm font-medium">Émissions estimées</span>
-              </div>
-              <p className="mt-1 text-xl font-bold">{formatNumber(emissions)} kg CO₂</p>
-            </div>
-          )}
-
-          {mapUrl && (
-            <iframe
-              src={mapUrl}
-              className="mt-6 aspect-video w-full rounded-lg border"
-              allowFullScreen
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              title="Carte de l'itinéraire"
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="trip-start" className="mb-2 block text-prune-500">Date et heure de départ</label>
+            <Input
+              id="trip-start"
+              type="datetime-local"
+              className="!bg-white"
+              value={form.startTime}
+              onChange={(event) => change({ startTime: event.target.value })}
+              required
             />
-          )}
-        </DialogContent>
+          </div>
+          <div>
+            <label htmlFor="trip-duration" className="mb-2 block text-prune-500">Durée (minutes)</label>
+            <Input
+              id="trip-duration"
+              type="number"
+              inputMode="numeric"
+              min="1"
+              step="1"
+              className="!bg-white"
+              value={form.duration}
+              onChange={(event) => change({ duration: event.target.value })}
+              required
+            />
+          </div>
+        </div>
 
-        <DialogFooter className="gap-4">
-          <Button type="button" variant="secondary" onClick={handleClose}>
-            Annuler
-          </Button>
-          <Button type="submit" disabled={isSaving}>
-            {isSaving ? 'Enregistrement...' : 'Ajouter le trajet'}
+        {hasRoute && (
+          <a
+            href={getDirectionsLink(form)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 inline-flex min-h-11 items-center gap-2 underline underline-offset-4"
+          >
+            Voir la distance et la durée sur Google Maps
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+          </a>
+        )}
+        {mapUrl && (
+          <iframe
+            src={mapUrl}
+            className="mt-4 aspect-video w-full rounded-3xl"
+            allowFullScreen
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            title="Carte de l'itinéraire"
+          />
+        )}
+
+        {error && (
+          <Alert variant="destructive" className="mt-5">
+            <AlertCircle className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onClose}>Annuler</Button>
+          <Button type="submit" className="flex-1 sm:flex-none" disabled={isSaving}>
+            {isSaving ? 'Enregistrement...' : 'Enregistrer'}
           </Button>
         </DialogFooter>
       </form>

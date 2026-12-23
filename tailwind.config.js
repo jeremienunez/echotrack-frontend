@@ -1,26 +1,16 @@
 // tailwind.config.js
+const { PANTONE, PRUNE, TRACE } = require('./src/theme/colors');
+
 module.exports = {
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
   theme: {
     extend: {
-      colors: {
-        // Vert d'EchoTrack. Texte blanc lisible à partir de 700.
-        brand: {
-          50: '#f0f8f3',
-          100: '#dcefe3',
-          200: '#b9dfc8',
-          300: '#8ac9a5',
-          400: '#54ad7c',
-          500: '#249b5b',
-          600: '#218a51',
-          700: '#1e7a47',
-          800: '#1a5c38',
-          900: '#14412a',
-          950: '#0b271a',
-        },
-      },
+      // Deux couleurs Pantone, et des neutres : voir src/theme/colors.js.
+      colors: { prune: PRUNE, trace: TRACE, argile: PANTONE.argile },
       fontFamily: {
-        sans: ['"Figtree Variable"', 'system-ui', 'sans-serif'],
+        // Figtree ne sert qu'aux signes absents des deux autres polices : ₂ et →.
+        sans: ['"Instrument Sans Variable"', '"Figtree Variable"', 'system-ui', 'sans-serif'],
+        display: ['"Sora Variable"', '"Figtree Variable"', 'system-ui', 'sans-serif'],
       },
       screens: {
         sm: '640px',
