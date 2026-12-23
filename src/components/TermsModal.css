@@ -24,7 +24,7 @@
   
   .modal-header {
     padding: 24px;
-    border-bottom: 1px solid #e9e4e3;
+    border-bottom: 1px solid #e4e0da;
   }
   
   .modal-header h2 {
@@ -62,7 +62,7 @@
   
   .modal-footer {
     padding: 24px;
-    border-top: 1px solid #e9e4e3;
+    border-top: 1px solid #e4e0da;
     display: flex;
     justify-content: flex-end;
     gap: 10px;
@@ -79,12 +79,12 @@
   }
   
   .button-secondary {
-    background-color: #e9e4e3;
-    color: #2a1628;
+    background-color: #e4e0da;
+    color: #41273b;
   }
   
   .button-primary {
-    background-color: #2a1628;
+    background-color: #41273b;
     color: #fff;
   }
   

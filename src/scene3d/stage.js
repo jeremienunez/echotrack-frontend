@@ -1,165 +1,57 @@
 // src/scene3d/stage.js
-// La scène Three.js : un monde blanc et lisse, des véhicules prune, et une seule chose en couleur vive, la trace de CO₂.
+// La scène Three.js : un pays clair et lisse, un véhicule et un décor par mode, et une seule chose en couleur vive, la trace de CO₂.
 import {
-  AmbientLight, BufferAttribute, BufferGeometry, Color, DirectionalLight, DynamicDrawUsage, Fog, Group, HemisphereLight,
-  InstancedMesh, Mesh, MeshStandardMaterial, NeutralToneMapping, Object3D, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Scene,
-  SphereGeometry, Vector3, WebGLRenderer
+  AmbientLight, Color, DataTexture, DirectionalLight, Fog, Group, HemisphereLight, LinearFilter, Mesh, MeshBasicMaterial, NeutralToneMapping,
+  PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, SpotLight, SRGBColorSpace, Vector3, WebGLRenderer
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { PANTONE, PRUNE } from '../theme/colors';
 import { EMISSION_FACTORS } from '../utils/journeys';
 import {
   coilHeight, createRibbon, createWinding, fillRibbon, lerp, ROAD_LENGTH, ROAD_START, roadAt, roundedSection, smooth, span, STOPS
 } from './curves';
-import { createVehicles, cylinder, mesh, pinGeometry, roofGeometry, treeGeometry, trunkGeometry } from './models';
+import { createMaterials } from './materials';
+import { createSetting, RUNWAY } from './settings';
+import { cylinder, mesh } from './shapes';
+import { createVehicles } from './vehicles';
+import { beside, createPin, createWorld, toGeometry } from './world';
 
-export const COLORS = { trace: '#ff4a2b', prune: '#2a1628', day: '#e4e0df', evening: '#a5929d', night: '#1f101d' };
+// Le ciel, du haut vers l'horizon.
+const SKY = [[PANTONE.argile, '#e6e2dc'], ['#9b8891', '#cdbcbf'], ['#1a0d16', '#4c3046']];
+const SKY_ROWS = 32;
 
 const FACE = 4.6; // hauteur de la trace pour 1 kg de CO₂ par kilomètre
 const TRACE_WIDTH = 0.5;
 const RINGS = 420;
-const LAND_WIDTH = 9.6;
 const START = ROAD_START;
 const GAP = 6.4; // entre deux colonnes de mois
 const SECTION_STEPS = 4;
-
-const LAND_ENDS = [-0.6, ROAD_LENGTH + 2.4];
-const ROAD_ENDS = [-0.8, ROAD_LENGTH + 2.6];
+const GROUND = 0.07; // dessus de la chaussée
 
 const heightOf = (mode) => EMISSION_FACTORS[mode] * FACE;
 
-const random = (seed) => {
-  const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
-  return value - Math.floor(value);
-};
+// L'avion roule, décolle après Nice et se pose avant Lyon : part de l'altitude de croisière à chaque point de la route.
+const altitudeAt = (s) => smooth(span(s, RUNWAY - 5, RUNWAY + 9)) * (1 - smooth(span(s, ROAD_LENGTH - RUNWAY - 9, ROAD_LENGTH - RUNWAY + 6)));
 
-const toGeometry = ({ positions, normals, indices }) => {
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(positions, 3).setUsage(DynamicDrawUsage));
-  geometry.setAttribute('normal', new BufferAttribute(normals, 3).setUsage(DynamicDrawUsage));
-  geometry.setIndex(new BufferAttribute(indices, 1));
-  return geometry;
-};
-
-// Bande fixe le long de la route : la terre, la chaussée.
-const strip = (width, height, radius, y, from, to, rings, material) => {
-  const points = roundedSection(width, height, radius, 5);
-  const ribbon = createRibbon(rings, points.length);
-  fillRibbon(ribbon, { points, middle: height / 2 }, (ring) => ({ ...roadAt(lerp(from, to, ring / (rings - 1))), y }));
-  return mesh(toGeometry(ribbon), material, [0, 0, 0], { cast: false, receive: true });
-};
-
-const createMaterials = () => ({
-  land: new MeshStandardMaterial({ color: '#e7e3e2', roughness: 0.92 }),
-  road: new MeshStandardMaterial({ color: '#b9b2b5', roughness: 0.85 }),
-  clay: new MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 }),
-  light: new MeshStandardMaterial({ color: '#f7f4f2', roughness: 0.5 }),
-  dark: new MeshStandardMaterial({ color: '#150b14', roughness: 0.6 }),
-  vehicle: new MeshStandardMaterial({ color: '#4a2745', roughness: 0.28, metalness: 0.05 }),
-  glass: new MeshStandardMaterial({ color: '#d8d2d6', roughness: 0.12, metalness: 0.2 }),
-  window: new MeshStandardMaterial({ color: '#c9c0c5', roughness: 0.4, emissive: '#fff1dc', emissiveIntensity: 0 }),
-  trace: new MeshStandardMaterial({ color: COLORS.trace, roughness: 0.3, emissive: COLORS.trace, emissiveIntensity: 0.12 }),
-  column: new MeshStandardMaterial({ color: '#efe9ec', roughness: 0.45 }),
-});
-
-const place = (instances, index, { x, y = 0, z, turn = 0, scale = [1, 1, 1] }, helper) => {
-  helper.position.set(x, y, z);
-  helper.rotation.set(0, turn, 0);
-  helper.scale.set(...scale);
-  helper.updateMatrix();
-  instances.setMatrixAt(index, helper.matrix);
-};
-
-const instanced = (geometry, material, items, helper) => {
-  const object = new InstancedMesh(geometry, material, items.length);
-  items.forEach((item, index) => place(object, index, item, helper));
-  object.castShadow = true;
-  object.receiveShadow = true;
-  object.frustumCulled = false;
-  return object;
-};
-
-// Un point à côté de la route : side > 0 à droite du sens de marche.
-const beside = (s, side) => {
-  const { x, z, dx, dz } = roadAt(s);
-  return { x: x - dz * side, z: z + dx * side, turn: -Math.atan2(dz, dx) };
-};
-
-const createDecor = (materials) => {
-  const helper = new Object3D();
-  const world = new Group();
-  world.add(
-    strip(LAND_WIDTH, 1.7, 0.75, -1.7, LAND_ENDS[0], LAND_ENDS[1], 260, materials.land),
-    strip(2.3, 0.09, 0.045, -0.02, ROAD_ENDS[0], ROAD_ENDS[1], 260, materials.road)
+// Ombre douce posée sous le véhicule : elle l'ancre au sol.
+const createContactShadow = () => {
+  const size = 64;
+  const pixels = new Uint8Array(size * size * 4);
+  for (let index = 0; index < size * size; index += 1) {
+    const [x, y] = [((index % size) + 0.5) / size - 0.5, (Math.floor(index / size) + 0.5) / size - 0.5];
+    const edge = Math.max(0, 1 - Math.hypot(x, y) * 2);
+    pixels.set([255, 255, 255, Math.round(255 * smooth(edge))], index * 4);
+  }
+  const map = new DataTexture(pixels, size, size);
+  map.magFilter = LinearFilter;
+  map.needsUpdate = true;
+  const shadow = new Mesh(
+    new PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    new MeshBasicMaterial({ map, color: PRUNE[950], transparent: true, depthWrite: false, toneMapped: false })
   );
-  // Bouts arrondis, à Nice comme à Lyon.
-  LAND_ENDS.forEach((s) => {
-    const { x, z } = roadAt(s);
-    world.add(mesh(cylinder(LAND_WIDTH / 2, 1.7, 0.75), materials.land, [x, -1.705, z], { cast: false, receive: true }));
-  });
-  ROAD_ENDS.forEach((s) => {
-    const { x, z } = roadAt(s);
-    world.add(mesh(cylinder(1.15, 0.09, 0.045), materials.road, [x, -0.021, z], { cast: false, receive: true }));
-  });
-
-  // Ligne centrale, que la trace recouvre au passage.
-  const dashes = Array.from({ length: Math.floor(ROAD_LENGTH / 1.5) + 3 }, (_, index) => ({
-    ...beside(index * 1.5 - 1.4, 0), y: 0.075, scale: [0.6, 0.02, 0.09],
-  }));
-
-  // La caméra reste à droite de la route : de ce côté le décor est bas et clairsemé, pour ne jamais cacher la trace.
-  const [trees, houses, roofs, towers, windows, hills] = [[], [], [], [], [], []];
-  for (let s = 5; s < ROAD_LENGTH - 12; s += 6.5) {
-    const seed = random(s);
-    const size = 1 + seed * 0.8;
-    hills.push({ ...beside(s, -(4.7 - size * 0.7)), y: -0.05, scale: [size * 1.6, size * 0.8, size * 0.95], s, side: -1, size });
-    if (seed > 0.5) hills.push({ ...beside(s + 3, 4.1), y: -0.05, scale: [1.2, 0.5, 0.75], s: s + 3, side: 1, size: 0.8 });
-  }
-  const isFree = (s, side) => !hills.some((hill) => hill.side === Math.sign(side) && Math.abs(hill.s - s) < hill.size * 1.75);
-  for (let index = 0; index < 190; index += 1) {
-    const s = (index / 190) * (ROAD_LENGTH - 8) - 2.4;
-    const seed = random(index);
-    const isNear = index % 3 === 0;
-    const side = isNear ? 2.5 + random(index + 40) * 1.6 : -(1.8 + random(index + 40) * 2.3);
-    if (!isFree(s, side)) continue;
-    if (index % 11 === 4) {
-      const spot = beside(s, isNear ? 3.4 : -2.8);
-      const tall = 0.7 + seed * 0.3;
-      houses.push({ ...spot, y: tall / 2, scale: [1.2, tall, 1] });
-      roofs.push({ ...spot, y: tall - 0.03, scale: [1.2, 0.8, 1] });
-    } else if (seed > (isNear ? 0.45 : 0.2)) {
-      const size = (isNear ? 0.5 : 0.7) + random(index + 80) * (isNear ? 0.3 : 0.6);
-      trees.push({ ...beside(s, side), scale: [size, size * (0.85 + seed * 0.5), size] });
-    }
-  }
-  // Lyon : des immeubles serrés à l'arrivée, bas du côté de la caméra.
-  for (let index = 0; index < 30; index += 1) {
-    const s = ROAD_LENGTH - 8 + Math.floor(index / 3) * 1.25;
-    const row = index % 3;
-    const side = [2.6, -2.1, -3.5][row] - random(index + 7) * 0.3;
-    const tall = [0.7 + random(index + 11) * 0.5, 1.2 + random(index + 11) * 1.8, 2 + random(index + 11) * 2.6][row];
-    const spot = beside(s, side);
-    towers.push({ ...spot, y: tall / 2, scale: [0.95, tall, 0.95] });
-    for (let floor = 0; floor < Math.floor((tall - 0.15) / 0.42); floor += 1) {
-      if (random(index * 9 + floor) > 0.3) windows.push({ ...spot, y: 0.36 + floor * 0.42, scale: [0.56, 0.16, 0.975] });
-      if (random(index * 5 + floor) > 0.4) windows.push({ ...spot, y: 0.36 + floor * 0.42, scale: [0.975, 0.16, 0.5] });
-    }
-  }
-
-  const block = new RoundedBoxGeometry(1, 1, 1, 4, 0.09);
-  world.add(
-    instanced(new RoundedBoxGeometry(1, 1, 1, 2, 0.05), materials.light, dashes, helper),
-    instanced(treeGeometry(), materials.clay, trees, helper),
-    instanced(trunkGeometry(), materials.road, trees, helper),
-    instanced(block, materials.clay, houses, helper),
-    instanced(roofGeometry(), materials.column, roofs, helper),
-    instanced(new SphereGeometry(1, 40, 24, 0, Math.PI * 2, 0, Math.PI / 2), materials.land, hills, helper),
-    instanced(block, materials.clay, towers, helper),
-    instanced(new RoundedBoxGeometry(1, 1, 1, 2, 0.05), materials.window, windows, helper)
-  );
-  const lastWindows = world.children.at(-1);
-  lastWindows.castShadow = false;
-  return world;
+  shadow.renderOrder = 1;
+  return shadow;
 };
 
 // Une colonne par mois, un étage par trajet. La hauteur suit la même échelle que la trace enroulée.
@@ -199,34 +91,51 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
   renderer.shadowMap.type = PCFShadowMap;
 
   const scene = new Scene();
-  const [day, evening, night] = [COLORS.day, COLORS.evening, COLORS.night].map((color) => new Color(color));
-  scene.background = day.clone();
-  scene.fog = new Fog(scene.background, 30, 70);
+  const skies = SKY.map((pair) => pair.map((color) => new Color(color)));
+  const skyPixels = new Uint8Array(SKY_ROWS * 4).fill(255);
+  scene.background = new DataTexture(skyPixels, 1, SKY_ROWS);
+  Object.assign(scene.background, { colorSpace: SRGBColorSpace, magFilter: LinearFilter });
+  scene.fog = new Fog('#ffffff', 30, 70);
 
   const environment = new PMREMGenerator(renderer);
   scene.environment = environment.fromScene(new RoomEnvironment(), 0.04).texture;
 
   const camera = new PerspectiveCamera(26, 1, 0.5, 400);
-  const sun = new DirectionalLight('#ffffff', 2);
-  const sky = new HemisphereLight('#ffffff', '#ded3d9', 0.6);
-  const glow = new AmbientLight('#b04f96', 0);
+  const sun = new DirectionalLight('#fffaf3', 2);
+  const sky = new HemisphereLight('#ffffff', '#cfc4c4', 0.6);
+  const glow = new AmbientLight('#9c5583', 0);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(isLight ? 1024 : 2048);
   sun.shadow.radius = 5;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
-  scene.add(sun, sun.target, sky, glow);
+  // Phares, allumés à la tombée du jour.
+  const beam = new SpotLight('#ffe9c9', 0, 16, 0.5, 0.9, 1.2);
+  scene.add(sun, sun.target, sky, glow, beam, beam.target);
 
   const materials = createMaterials();
-  const world = createDecor(materials);
+  const world = createWorld(materials);
   scene.add(world);
 
   const vehicles = createVehicles(materials);
   Object.values(vehicles).forEach(({ parts }) => parts.forEach(({ object }) => world.add(object)));
+  const contact = createContactShadow();
+  world.add(contact);
 
-  const pins = [[START - 2.6, materials.vehicle], [ROAD_LENGTH + 2.6, materials.vehicle]].map(([s, material]) => {
-    const { x, z } = beside(s, -1.9);
-    const pin = mesh(pinGeometry(), material, [x, 0, z]);
+  // Le décor d'un mode n'est construit qu'à son premier passage.
+  const settings = {};
+  const settingOf = (mode) => {
+    if (!settings[mode]) {
+      settings[mode] = createSetting(materials, mode);
+      settings[mode].forEach(({ group }) => world.add(group));
+    }
+    return settings[mode];
+  };
+
+  const pins = [[START - 2, 2.2], [ROAD_LENGTH + 2.6, -2.1]].map(([s, side]) => {
+    const { x, z } = beside(s, side);
+    const pin = createPin(materials);
+    pin.position.set(x, 0, z);
     world.add(pin);
     return pin;
   });
@@ -251,32 +160,80 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
   let showsMonths = false;
   const [position, target, nextPosition, nextTarget, projected] = Array.from({ length: 5 }, () => new Vector3());
 
+  const [zenith, horizon, tone] = [new Color(), new Color(), new Color()];
+  const paintSky = (dusk) => {
+    const [from, to, t] = dusk < 0.5 ? [skies[0], skies[1], dusk * 2] : [skies[1], skies[2], dusk * 2 - 1];
+    zenith.copy(from[0]).lerp(to[0], t);
+    horizon.copy(from[1]).lerp(to[1], t);
+    for (let row = 0; row < SKY_ROWS; row += 1) {
+      tone.copy(horizon).lerp(zenith, smooth(row / (SKY_ROWS - 1))).convertLinearToSRGB();
+      skyPixels.set([tone.r * 255, tone.g * 255, tone.b * 255], row * 4);
+    }
+    scene.background.needsUpdate = true;
+    scene.fog.color.copy(horizon).lerp(zenith, 0.35);
+  };
+
   const updateTrace = ({ end, tall, lift, coil }) => {
     trace.visible = tall > 0.02 && end > START + 0.4;
     if (!trace.visible) return;
     const points = roundedSection(TRACE_WIDTH, tall, 0.16, SECTION_STEPS);
-    const frames = coil === 0 ? null : wind({ t: coil, tall, ground: lift + 0.06, base: lastBase });
+    const riseAt = (s) => lift * altitudeAt(s);
+    const frames = coil === 0 ? null : wind({ t: coil, tall, ground: GROUND - 0.01, base: lastBase, riseAt });
     fillRibbon(ribbon, { points, middle: tall / 2 }, (ring) => {
       const s = lerp(START, end, ring / (RINGS - 1));
-      return coil === 0 ? { ...roadAt(s), y: lift + 0.06 } : frames[ring];
+      return coil === 0 ? { ...roadAt(s), y: GROUND - 0.01 + riseAt(s) } : frames[ring];
     });
     traceGeometry.attributes.position.needsUpdate = true;
     traceGeometry.attributes.normal.needsUpdate = true;
   };
 
-  const updateVehicles = ({ mode, previousMode, swap, s, time, visible }) => {
-    Object.entries(vehicles).forEach(([key, { parts, lift }]) => {
-      const isLeaving = key === previousMode && previousMode !== mode;
-      const presence = key === mode ? (previousMode === mode ? 1 : smooth(span(swap, 0.3, 1))) : (isLeaving ? 1 - smooth(span(swap, 0, 0.4)) : 0);
-      parts.forEach(({ object, offset }) => {
-        object.visible = visible && presence > 0.01;
-        if (!object.visible) return;
-        const { x, z, dx, dz } = roadAt(s + offset);
-        const float = lift ? Math.sin(time * 1.4) * 0.12 : 0;
-        object.position.set(x, lift + float + (lift ? heightOf(key) / 2 : 0.07) + (1 - presence) * 1.4, z);
-        object.rotation.set(0, -Math.atan2(dz, dx), 0);
+  // Part visible d'un mode : l'ancien s'efface d'abord, puis le nouveau arrive.
+  const presenceOf = (key, { mode, previousMode, swap }) => {
+    if (key === mode) return previousMode === mode ? 1 : smooth(span(swap, 0.35, 1));
+    return key === previousMode ? 1 - smooth(span(swap, 0, 0.45)) : 0;
+  };
+
+  const updateSettings = (state) => {
+    [state.previousMode, state.mode].forEach(settingOf);
+    Object.entries(settings).forEach(([key, layers]) => {
+      const presence = presenceOf(key, state);
+      layers.forEach(({ group, rise }) => {
+        group.visible = presence > 0.01;
+        group.scale.y = rise ? 1 : Math.max(0.01, presence);
+        group.position.y = (1 - presence) * rise;
+      });
+    });
+  };
+
+  const updateVehicles = ({ s, time, visible, ...state }) => {
+    contact.visible = false;
+    Object.entries(vehicles).forEach(([key, { parts, lift, base = GROUND, animate, length, width }]) => {
+      const presence = visible ? presenceOf(key, state) : 0;
+      parts.forEach(({ object }) => { object.visible = presence > 0.01; });
+      if (presence <= 0.01) return;
+      animate(s, time);
+      const reach = Math.max(...parts.map(({ offset, length: own = 0 }) => offset + own));
+      const start = Math.min(s, ROAD_LENGTH + 2.8 - reach); // la rame s'arrête au bout du quai
+      parts.forEach(({ object, offset, length: own = 0 }) => {
+        // Une caisse longue s'aligne sur la corde entre ses deux bouts.
+        const [back, ahead] = [roadAt(start + offset * presence), roadAt(start + offset * presence + (own || 1.6))];
+        const heading = Math.atan2(ahead.z - back.z, ahead.x - back.x);
+        const height = lift * altitudeAt(s);
+        const climb = Math.atan((lift * (altitudeAt(s + 1) - altitudeAt(s - 1))) / 2);
+        const float = lift ? Math.sin(time * 1.4) * 0.06 * altitudeAt(s) : 0;
+        const above = lift ? 0.62 : 0; // l'avion, posé sur la trace qu'il laisse
+        object.position.set(back.x, base + height + float + above + (1 - presence) * 1.2, back.z);
+        object.rotation.set(0, -heading, climb > 0 ? climb : climb * 0.45, 'YZX');
         object.scale.setScalar(Math.max(0.01, presence));
       });
+      if (length && key === state.mode) {
+        const { x, z, dx, dz } = roadAt(s + length / 2);
+        contact.visible = true;
+        contact.position.set(x, GROUND + 0.012, z);
+        contact.rotation.y = -Math.atan2(dz, dx);
+        contact.scale.set(length * 1.35, 1, width * 1.7);
+        contact.material.opacity = 0.5 * presence;
+      }
     });
   };
 
@@ -293,13 +250,19 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
     } = state;
     const isNarrow = size.width < size.height;
     const s = START + travel * (ROAD_LENGTH - START - 1);
-    const tall = lerp(heightOf(previousMode), heightOf(mode), smooth(swap));
-    const lift = lerp(vehicles[previousMode].lift, vehicles[mode].lift, smooth(swap));
-    const dusk = smooth(span(travel, 0.62, 0.97));
+    const change = smooth(swap);
+    const [before, now] = [vehicles[previousMode], vehicles[mode]];
+    const tall = lerp(heightOf(previousMode), heightOf(mode), change);
+    const lift = lerp(before.lift, now.lift, change);
+    const dusk = smooth(span(travel, 0.66, 0.94));
 
     updateTrace({ end: s + 0.1, tall, lift, coil });
+    updateSettings({ mode, previousMode, swap });
     updateVehicles({ mode, previousMode, swap, s, time, visible: coil < 0.02 });
-    pins.forEach((pin, index) => { pin.position.y = 0.75 + Math.sin(time * 1.8 + index) * 0.08; });
+    pins.forEach((pin, index) => {
+      pin.position.y = 0.75 + Math.sin(time * 1.8 + index) * 0.08;
+      pin.rotation.y = time * 0.5;
+    });
 
     // Le monde s'efface sous la trace qui s'enroule.
     const sink = smooth(span(coil, 0, 0.55));
@@ -316,33 +279,39 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
     });
 
     // Lumière : le jour tombe avec la route.
-    if (dusk < 0.5) scene.background.copy(day).lerp(evening, dusk * 2);
-    else scene.background.copy(evening).lerp(night, dusk * 2 - 1);
-    scene.fog.color.copy(scene.background);
-    sun.intensity = lerp(2.1, 0.75, dusk);
-    sky.intensity = lerp(1.05, 0.14, dusk);
-    glow.intensity = lerp(0, 0.55, dusk);
-    scene.environmentIntensity = lerp(0.3, 0.13, dusk);
-    materials.window.emissiveIntensity = lerp(0, 1.6, dusk);
-    materials.trace.emissiveIntensity = lerp(0.1, 0.45, dusk);
+    paintSky(dusk);
+    sun.intensity = lerp(2.3, 0.7, dusk);
+    sky.intensity = lerp(0.95, 0.14, dusk);
+    glow.intensity = lerp(0, 0.6, dusk);
+    scene.environmentIntensity = lerp(0.32, 0.13, dusk);
+    materials.window.emissiveIntensity = lerp(0, 1.5, dusk);
+    materials.lamp.emissiveIntensity = lerp(0.15, 2.4, dusk);
+    materials.trace.emissiveIntensity = lerp(0.1, 0.42, dusk);
+    beam.intensity = lift || coil > 0 ? 0 : dusk * 26;
+    if (beam.intensity) {
+      const front = Math.min(s + (now.length || 5.6), ROAD_LENGTH + 2.8);
+      const [lampAt, aim] = [roadAt(front), roadAt(front + 4)];
+      beam.position.set(lampAt.x, 0.62, lampAt.z);
+      beam.target.position.set(aim.x, 0, aim.z);
+    }
 
     // Suivre le véhicule, en tournant lentement autour de lui.
-    const center = roadAt(s + (mode === 'TRAIN' ? 2.6 : 1));
-    const distance = (isNarrow ? 30 : 25) / zoom;
-    const elevation = lerp(0.46, 0.6, smooth(travel));
-    target.set(center.x, 0.8 + lift * 0.5, center.z);
+    const center = roadAt(s + lerp(before.center, now.center, change));
+    const distance = (lerp(before.view, now.view, change) * (isNarrow ? 1.2 : 1)) / zoom;
+    const elevation = lerp(0.42, 0.56, smooth(travel));
+    target.set(center.x, 0.7 + lift * altitudeAt(s) * 0.62, center.z);
     const ground = Math.cos(elevation) * distance;
     // Direction moyenne de la route autour du véhicule : la caméra ne suit pas chaque virage au degré près.
     const [behind, ahead] = [roadAt(s - 7), roadAt(s + 7)];
     const heading = Math.atan2(ahead.z - behind.z, ahead.x - behind.x);
-    // À droite de la route, un peu en arrière, avec un lent balancement au fil du trajet.
-    const angle = heading + lerp(2.02, 2.5, 0.5 - 0.5 * Math.cos(travel * Math.PI * 3)); // 90° = pile sur le côté
+    // À droite de la route, de trois quarts avant puis arrière, au fil du trajet.
+    const angle = heading + lerp(1.02, 2.3, 0.5 - 0.5 * Math.cos(travel * Math.PI * 3 + 0.9)); // 90° = pile sur le côté
     position.set(target.x + Math.cos(angle) * ground, target.y + Math.sin(elevation) * distance, target.z + Math.sin(angle) * ground);
-    let reach = 34;
+    let reach = distance * 1.36;
 
     const wide = smooth(overview);
     if (wide > 0) {
-      const away = isNarrow ? 238 : 128;
+      const away = isNarrow ? 238 : 154;
       nextTarget.set(0, 0, 1.5);
       nextPosition.set(away * 0.1, away * 0.86, away * 0.5);
       mixVector(position, position, nextPosition, wide);
@@ -358,6 +327,7 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
       reach = lerp(reach, 60, close);
     }
     const chartView = smooth(span(bilan, 0, 0.8));
+    sun.intensity += chartView * 1.3;
     showsMonths = bilan > 0.75;
     if (chartView > 0) {
       const middle = -((columns.length - 1) * GAP) / 2;
@@ -376,13 +346,16 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
     camera.updateProjectionMatrix();
 
     // L'ombre ne couvre que ce que l'on regarde : elle reste nette.
-    const half = lerp(lerp(17, 46, wide), lerp(12, 24, chartView), close);
+    const half = lerp(lerp(distance * 0.72, 46, wide), lerp(12, 24, chartView), close);
     Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 160 });
     sun.shadow.camera.updateProjectionMatrix();
     sun.target.position.copy(target);
-    // Le soleil reste à gauche de la caméra : la face visible de la trace est toujours éclairée.
-    const light = Math.atan2(position.z - target.z, position.x - target.x) + 0.95;
-    sun.position.set(target.x + Math.cos(light) * 34, target.y + 40, target.z + Math.sin(light) * 34);
+    // Sur la route, le soleil éclaire toujours la face visible de la trace. Vu de haut, il reste à gauche de la caméra.
+    const seen = Math.atan2(position.z - target.z, position.x - target.x) + 0.95;
+    const onRoad = heading + 1.98;
+    const gap = Math.atan2(Math.sin(seen - onRoad), Math.cos(seen - onRoad));
+    const light = onRoad + gap * Math.max(wide, close, chartView);
+    sun.position.set(target.x + Math.cos(light) * 34, target.y + 38, target.z + Math.sin(light) * 34);
 
     renderer.render(scene, camera);
   };
@@ -400,7 +373,7 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
   const labels = () => [
     ...STOPS.map(({ name, s }) => {
       const { x, z } = beside(s, -2.6);
-      const { isInside, ...spot } = onScreen(x, 2 + world.position.y, z);
+      const { isInside, ...spot } = onScreen(x, 2.5 + world.position.y, z);
       const isNear = position.distanceTo(nextTarget.set(x, 0, z)) < scene.fog.near * 1.15;
       return { ...spot, name, isMonth: false, isVisible: world.visible && world.position.y > -1 && isInside && isNear };
     }),
@@ -412,6 +385,9 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
 
   const dispose = () => {
     scene.traverse((object) => object.geometry?.dispose());
+    scene.background.dispose();
+    contact.material.map.dispose();
+    contact.material.dispose();
     Object.values(materials).forEach((material) => material.dispose());
     environment.dispose();
     renderer.dispose();

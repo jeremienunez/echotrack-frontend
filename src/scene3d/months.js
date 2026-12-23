@@ -6,16 +6,17 @@ import {
   PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, WebGLRenderer
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { PANTONE } from '../theme/colors';
 import { clamp, lerp, smooth, span } from './curves';
-import { cylinder, mesh } from './models';
+import { cylinder, mesh } from './shapes';
 
 const GAP = 3;
 const RADIUS = 1.18;
 const TILT = 0.3; // hauteur de la caméra, en radians
 const FLOOR = 0.2; // part de l'image gardée sous les colonnes
 const SEAM = 0.05;
-const CLAY = '#f4f0ef';
-const TRACE = '#ff4a2b';
+const CLAY = '#f8f6f2';
+const TRACE = PANTONE.trace;
 
 /** render({ grow, heats, time }) : grow de 0 à 1 fait sortir les colonnes, heats donne pour chacune sa part de couleur (0 à 1). */
 export const createMonths = ({ canvas, context, months }) => {
@@ -38,7 +39,7 @@ export const createMonths = ({ canvas, context, months }) => {
   Object.assign(sun.shadow.camera, { left: -width, right: width, top: width, bottom: -width, near: 1, far: 80 });
   scene.add(sun, new HemisphereLight('#ffffff', '#ded3d9', 1.1));
 
-  const ground = new Mesh(new PlaneGeometry(width * 3, width * 3), new ShadowMaterial({ color: '#2a1628', opacity: 0.16 }));
+  const ground = new Mesh(new PlaneGeometry(width * 3, width * 3), new ShadowMaterial({ color: PANTONE.prune, opacity: 0.16 }));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);

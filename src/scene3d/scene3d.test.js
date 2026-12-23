@@ -1,9 +1,12 @@
 import { STEPS, stateAt, stepAt, travelledAt } from '../components/home/story';
 import { DEMO_JOURNEYS, DEMO_MONTHS } from '../data/demo';
-import { calculateEmissions } from '../utils/journeys';
+import { calculateEmissions, EMISSION_FACTORS } from '../utils/journeys';
 import {
   coilHeight, createRibbon, createWinding, fillRibbon, ROAD_LENGTH, roadAt, roundedSection, STOPS, TRIP_KM
 } from './curves';
+import { createMaterials } from './materials';
+import { createSetting } from './settings';
+import { createVehicles } from './vehicles';
 
 const RINGS = 420;
 
@@ -78,4 +81,33 @@ test('le trajet de l\'animation est le dernier du mois, calculé par l\'applicat
   expect(DEMO_MONTHS).toHaveLength(6);
   // Il s'ajoute à la fin du récit : il n'est pas déjà compté dans la colonne du mois.
   expect(DEMO_MONTHS.at(-1).layers).not.toContain(last.emissionsCo2);
+});
+
+// Une forme mal calculée donne des coordonnées NaN : l'objet disparaît sans erreur.
+const checkShapes = (object) => {
+  let triangles = 0;
+  object.traverse(({ geometry, material, count = 1 }) => {
+    if (!geometry) return;
+    const { array } = geometry.attributes.position;
+    expect(material).toBeDefined();
+    expect(array.every(Number.isFinite)).toBe(true);
+    triangles += ((geometry.index?.count ?? array.length / 3) / 3) * count;
+  });
+  return triangles;
+};
+
+test('chaque mode de transport a son véhicule et son décor', () => {
+  const materials = createMaterials();
+  const vehicles = createVehicles(materials);
+  expect(Object.keys(vehicles).sort()).toEqual(Object.keys(EMISSION_FACTORS).sort());
+
+  Object.entries(vehicles).forEach(([mode, { parts, animate }]) => {
+    animate(12.3, 1);
+    parts.forEach(({ object }) => expect(checkShapes(object)).toBeGreaterThan(1000));
+    const layers = createSetting(materials, mode);
+    // Assez de détails pour être beau, assez peu pour un téléphone.
+    const triangles = layers.reduce((total, { group }) => total + checkShapes(group), 0);
+    expect(triangles).toBeGreaterThan(5000);
+    expect(triangles).toBeLessThan(260000);
+  });
 });

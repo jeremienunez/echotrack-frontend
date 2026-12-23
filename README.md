@@ -10,7 +10,14 @@ L'API est dans un dépôt séparé : [echo-track-backend](https://github.com/jer
 
 Chaque trajet laisse une trace. Sa longueur est la distance, sa hauteur le CO₂ par kilomètre, donc sa surface est le CO₂ du trajet. La même trace se retrouve dans la scène 3D de l'accueil, dans la saisie et dans la liste des trajets.
 
-Deux couleurs seulement : prune `#2a1628` pour l'interface, vermillon `#ff4a2b` pour le CO₂ et le logo. Le reste est neutre.
+Deux couleurs Pantone seulement, définies dans `src/theme/colors.js` :
+
+- **Pantone 7449 C** (`#41273b`), prune : l'interface et les véhicules.
+- **Pantone Warm Red C** (`#f9423a`) : le CO₂ et le logo, rien d'autre.
+
+Les neutres partent de Pantone 11-4201 Cloud Dancer (`#f0eee9`) et de Pantone Warm Gray 1 C (`#d7d2cb`). Les valeurs pour écran sont des équivalences : pour l'impression, se fier au nuancier.
+
+Chaque mode de transport a son véhicule (`src/scene3d/vehicles.js`) et son décor (`src/scene3d/settings.js`), construit au premier passage.
 
 La 3D (Three.js) est chargée à part, après le texte. Sans WebGL, une image fixe et des colonnes à plat prennent sa place. Si l'appareil demande moins de mouvement, le récit passe d'une vue fixe à l'autre.
 
@@ -80,7 +87,8 @@ src/
   services/     appels à l'API
   slices/       état Redux
   utils/        fonctions et hooks partagés
-  scene3d/      scènes Three.js : la route, les mois, le logo
+  theme/        couleurs du site, lues par Tailwind et par la 3D
+  scene3d/      scènes Three.js : le pays, les véhicules, les décors, les mois, le logo
   data/         trajets d'exemple de l'accueil
   assets/       images fixes de la scène
   test/         fausse couche HTTP et aides pour les tests

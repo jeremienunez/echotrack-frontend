@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { PANTONE } from '../../theme/colors';
 import { useReducedMotion } from '../../utils/useReducedMotion';
 import { canUse3d } from '../../utils/webgl';
 import { BrandMark } from '../Brand';
@@ -58,7 +59,7 @@ const LogoScene = ({ className = '' }) => {
     }, { threshold: 0.2 });
     import('../../scene3d/logo').then(({ createLogo }) => {
       if (isGone) return;
-      logo = createLogo({ canvas: canvasRef.current, color: '#ff4a2b' });
+      logo = createLogo({ canvas: canvasRef.current, color: PANTONE.trace });
       resize.observe(holder);
       visibility.observe(holder);
       fit();

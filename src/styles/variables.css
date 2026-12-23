@@ -63,9 +63,9 @@
 
 :root {
   --toastify-font-family: inherit;
-  --toastify-color-success: #2a1628;
-  --toastify-color-error: #b92a10;
-  --toastify-color-info: #2a1628;
+  --toastify-color-success: #41273b;
+  --toastify-color-error: #b3261f;
+  --toastify-color-info: #41273b;
 }
 
 /* État de départ des animations : hors de cette règle, tout est affiché fixe et complet. */

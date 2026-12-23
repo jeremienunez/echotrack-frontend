@@ -15,7 +15,6 @@ import { isNight, stateAt, stepAt, STEPS, travelledAt } from './story';
 const INTRO_SECONDS = 2.4;
 const SWAP_SECONDS = 0.9;
 const NARROW = 820;
-const SCENE_MODES = ['DRIVING', 'TRAIN', 'PLANE', 'BICYCLING'];
 
 const LINES = {
   trace: 'Plus elle est haute, plus vous polluez.',
@@ -71,16 +70,19 @@ const useStory = ({ filmRef, stageRef, canvasRef, labelRefs, kilometresRef, kilo
         mode: swap.mode,
         previousMode: swap.previousMode,
         swap: swap.progress,
+        // Sur la carte, tout remonte pour laisser la place au choix du véhicule.
         shiftX: isNarrow ? 0 : 0.15 - 0.03 * smooth(span(shown, 0.03, 0.12)),
         // Sur téléphone, la carte descend sous le chiffre.
-        shiftY: isNarrow ? 0.05 + 0.035 * state.overview * (1 - state.coil) : 0.04,
+        shiftY: isNarrow ? 0.05 + 0.035 * state.overview * (1 - state.coil) : 0.09 - 0.12 * state.overview * (1 - state.coil) - 0.05 * state.coil,
         time: isCalm ? 0 : now / 1000,
       });
       const showsTowns = shown > 0.04 && shown < 0.64 && (swap.mode !== 'PLANE' || shown > 0.52);
       scene.labels().forEach(({ name, x, y, isMonth, isVisible }, index) => {
         const label = labelRefs.current[index];
+        // Un nom de ville ne passe jamais sur le titre ni sur les chiffres.
+        const isOnText = state.overview < 0.5 && (isNarrow ? y < size.height * 0.37 : y < size.height * 0.48 && x < size.width * 0.45);
         label.textContent = name;
-        label.style.opacity = isVisible && (isMonth || showsTowns) ? 1 : 0;
+        label.style.opacity = isVisible && (isMonth || (showsTowns && !isOnText)) ? 1 : 0;
         label.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
       });
       if (!isCalm && isSeen) wake();
@@ -220,8 +222,7 @@ const JourneyStory = () => {
             legend="Véhicule de l'animation"
             value={mode}
             onChange={changeMode}
-            modes={SCENE_MODES}
-            className={`absolute inset-x-5 bottom-6 transition duration-500 sm:inset-x-auto sm:bottom-10 sm:right-10 sm:w-80 ${
+            className={`absolute inset-x-5 bottom-6 transition duration-500 sm:inset-x-auto sm:bottom-10 sm:right-10 sm:w-[30rem] ${
               isRoad ? 'pointer-events-auto' : 'invisible translate-y-4 opacity-0'
             }`}
           />

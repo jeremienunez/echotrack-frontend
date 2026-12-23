@@ -26,4 +26,5 @@ export const stateAt = (progress, intro = 1) => ({
   bilan: span(progress, 0.86, 0.97),
 });
 
-export const isNight = ({ travel }) => travel > 0.84;
+// Le texte passe au clair quand le ciel devient sombre : voir dusk dans stage.js.
+export const isNight = ({ travel }) => travel > 0.8;

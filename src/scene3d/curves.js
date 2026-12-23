@@ -166,8 +166,8 @@ export const createWinding = (rings) => {
   const middle = Math.floor(rings / 2);
   const frames = Array.from({ length: rings }, () => ({ x: 0, y: 0, z: 0, dx: 1, dz: 0 }));
 
-  // t va de 0 (à plat sur la route) à 1 (colonne enroulée, posée à la hauteur base).
-  return ({ t, tall, ground, base }) => {
+  // t va de 0 (à plat sur la route) à 1 (colonne enroulée, posée à la hauteur base). riseAt(s) : altitude de la trace, pour l'avion.
+  return ({ t, tall, ground, base, riseAt = () => 0 }) => {
     let [x, z, sumX, sumZ] = [0, 0, 0, 0];
     const slope = ((tall + 0.03) / (COIL_RADIUS * Math.PI * 2)) * smooth(span(t, 0, 0.35));
     frames.forEach((frame, ring) => {
@@ -179,7 +179,7 @@ export const createWinding = (rings) => {
         x += ((before.dx + frame.dx) / 2) * step;
         z += ((before.dz + frame.dz) / 2) * step;
       }
-      Object.assign(frame, { x, z, y: lerp(ground, base, smooth(t)) + ring * step * slope });
+      Object.assign(frame, { x, z, y: lerp(ground + riseAt(ROAD_START + ring * step), base, smooth(t)) + ring * step * slope });
       sumX += x / rings;
       sumZ += z / rings;
     });

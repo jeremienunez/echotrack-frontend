@@ -4,7 +4,7 @@ import Brand from '../components/Brand';
 import { buttonClass } from '../components/ui/Button';
 
 const NotFound = () => (
-  <div className="flex min-h-screen flex-col bg-argile px-5 py-4 sm:px-10 sm:py-7">
+  <div className="flex min-h-screen flex-col bg-prune-100 px-5 py-4 sm:px-10 sm:py-7">
     <header><Brand /></header>
     <main className="flex flex-1 flex-col items-center justify-center pb-24 text-center">
       <h1 className="titre text-5xl sm:text-7xl">Page introuvable</h1>

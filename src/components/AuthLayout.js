@@ -26,7 +26,7 @@ const AuthLayout = ({ title, footer, children }) => (
         </div>
       </main>
     </div>
-    <div className="sticky top-0 hidden h-screen bg-argile lg:block">
+    <div className="sticky top-0 hidden h-screen bg-prune-100 lg:block">
       <LogoScene className="h-full w-full" />
     </div>
     <OptionalChatbot />
