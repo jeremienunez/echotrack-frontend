@@ -1,4 +1,7 @@
 // src/components/common/Card.js
+import React from 'react';
+import { Search } from 'lucide-react';
+
 export const Card = ({ children, className = '' }) => (
     <div className={`bg-white rounded-xl shadow-sm ${className}`}>
       {children}
@@ -24,9 +27,6 @@ export const Card = ({ children, className = '' }) => (
   );
   
   // src/components/common/SearchBar.js
-  import React from 'react';
-  import { Search } from 'lucide-react';
-  
   export const SearchBar = ({ placeholder, onSearch }) => (
     <div className="relative">
       <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
@@ -40,7 +40,6 @@ export const Card = ({ children, className = '' }) => (
   );
   
   // src/components/common/ActionButton.js
-  import React from 'react';
   
   export const ActionButton = ({ icon: Icon, label, onClick, variant = 'primary' }) => {
     const baseClasses = "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors";

@@ -1,14 +1,17 @@
 import React from 'react';
 import { cn } from './utils';
+import { useEscapeKey } from '../../utils/useEscapeKey';
 
 export const Dialog = ({ children, open, onClose }) => {
+  useEscapeKey(open, onClose);
+
   if (!open) return null;
   
   return (
     <div className="fixed inset-0 z-50">
-      <div className="fixed inset-0 bg-black bg-opacity-50" onClick={onClose} />
+      <div className="fixed inset-0 bg-black bg-opacity-50" role="presentation" onClick={onClose} />
       <div className="fixed inset-0 flex items-center justify-center p-4">
-        <div className="bg-white rounded-lg w-full max-w-md p-6 relative">
+        <div className="bg-white rounded-lg w-full max-w-md p-6 relative" role="dialog" aria-modal="true">
           {children}
         </div>
       </div>

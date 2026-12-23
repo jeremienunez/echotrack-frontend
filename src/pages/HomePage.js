@@ -18,9 +18,6 @@ import {
   Leaf, 
   MenuIcon, 
   X, 
-  FileText,
-  Bell,
-  Users,
   Mail,
   MessageSquare,
   Check,
@@ -41,6 +38,8 @@ import {
 } from '../components';
 import DashboardUtilisateur from '../pages/DashboardUtilisateur';
 import DashboardEntreprise from '../pages/DashboardEntreprise';
+
+const CURRENT_YEAR = new Date().getFullYear();
 
 const containerVariant = {
   hidden: { opacity: 0 },
@@ -108,24 +107,6 @@ const NAV_ITEMS = [
   { id: 'contact', label: 'Contact' }
 ];
 
-const FEATURES = [
-  {
-    title: "Rapports Automatisés",
-    description: "Générez des rapports détaillés sur vos performances environnementales",
-    icon: FileText
-  },
-  {
-    title: "Alertes Intelligentes",
-    description: "Recevez des notifications personnalisées sur les événements importants",
-    icon: Bell
-  },
-  {
-    title: "Gestion d'Équipe",
-    description: "Gérez les accès et les rôles de votre équipe efficacement",
-    icon: Users
-  }
-];
-
 const HomePage = () => {
   
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -175,6 +156,8 @@ const HomePage = () => {
             <button 
               className="md:hidden p-2"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
+              aria-label={isMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+              aria-expanded={isMenuOpen}
             >
               {isMenuOpen ? (
                 <X className="w-6 h-6 text-gray-900" />
@@ -610,7 +593,7 @@ const HomePage = () => {
 
       <footer className="py-8 bg-gray-900">
         <div className="container mx-auto px-4 text-center text-gray-300">
-          <p>&copy; {new Date().getFullYear()} EchoTrack. Tous droits réservés.</p>
+          <p>&copy; {CURRENT_YEAR} EchoTrack. Tous droits réservés.</p>
           
           <div className="flex justify-center space-x-6 my-6">
             <a 

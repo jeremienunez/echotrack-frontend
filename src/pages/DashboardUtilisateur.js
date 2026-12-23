@@ -177,7 +177,7 @@ const DashboardUtilisateur = () => {
   };
 
   // Composant du menu de navigation
-  const NavigationMenu = () => (
+  const navigationMenu = (
     <nav className="flex items-center space-x-4 mt-4 border-t pt-4">
       <button 
         onClick={() => setShowAddTripModal(true)}
@@ -263,7 +263,7 @@ const DashboardUtilisateur = () => {
               </div>
             </div>
           </div>
-          <NavigationMenu />
+          {navigationMenu}
         </div>
       </header>
 

@@ -1,70 +1,58 @@
-# Getting Started with Create React App
+# EchoTrack, le site
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Interface web d'EchoTrack, une application de suivi des trajets et de leurs émissions de CO₂ : page d'accueil publique, inscription, connexion, tableau de bord utilisateur et tableau de bord entreprise.
 
-## Available Scripts
+L'API est dans un dépôt séparé : [echo-track-backend](https://github.com/jeremienunez/echo-track-backend).
 
-In the project directory, you can run:
+## Technologies
 
-### `npm start`
+React 18, React Router 7, Redux Toolkit, Formik et Yup, Tailwind CSS 3 et styled-components, Recharts, Leaflet, Vite 8, Vitest et Testing Library, oxlint.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## Démarrer
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+Il faut Node.js 22.22.2 ou plus récent (ou 24.15 et plus).
 
-### `npm test`
+```bash
+npm ci
+cp .env.example .env
+npm start
+```
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+Le site s'ouvre sur <http://localhost:4000>. Pour se connecter, l'API doit tourner sur l'adresse donnée par `REACT_APP_API_BASE_URL` (par défaut <http://localhost:3000>). L'API n'accepte que les appels venant de <http://localhost:4000>, d'où le port 4000 par défaut du site.
 
-### `npm run build`
+## Réglages
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+Ils se font dans `.env` (voir `.env.example`) ou dans les variables d'environnement de l'hébergeur, avant le build.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+| Variable | Rôle | Valeur par défaut |
+| --- | --- | --- |
+| `REACT_APP_API_BASE_URL` | Adresse de l'API, sans `/api` à la fin | `http://localhost:3000` |
+| `REACT_APP_GOOGLE_MAPS_API_KEY` | Facultative : carte des itinéraires | aucune |
+| `REACT_APP_GEMINI_API_KEY` | Facultative : assistant de discussion | aucune |
+| `PORT` | Port du serveur de développement | `4000` |
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+Toute variable `REACT_APP_*` est écrite en clair dans le JavaScript envoyé au navigateur : n'y mettre aucun secret, et restreindre les clés Google (domaine, API autorisée, quota).
 
-### `npm run eject`
+## Commandes
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+| Commande | Effet |
+| --- | --- |
+| `npm start` | Serveur de développement |
+| `npm run lint` | Analyse du code avec oxlint, règles dans `.oxlintrc.json` |
+| `npm test` | Tests (mode surveillance dans un terminal, une seule passe en CI) |
+| `npm run build` | Version de production dans `build/` |
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+La CI (`.github/workflows/ci.yml`) lance `npm ci`, le lint, les tests et le build sur chaque pull request. Elle ne déploie rien. Les tests ne joignent aucun serveur : un appel réseau non simulé les fait échouer.
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+## Organisation du code
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+```
+src/
+  App.js        routes et barre de navigation
+  config.js     adresse de l'API
+  pages/        une page par route
+  components/   composants partagés, fenêtres, tableaux de bord
+  services/     appels à l'API
+  slices/       état Redux
+  utils/        fonctions et hooks partagés
+```

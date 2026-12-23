@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "oxc", "import", "react", "jsx-a11y", "vitest"],
+  "env": { "browser": true, "es2022": true },
+  "globals": { "process": "readonly" },
+  "categories": { "correctness": "error" },
+  "rules": {
+    "no-undef": "error",
+    "no-unused-vars": ["error", { "args": "none", "ignoreRestSiblings": true }],
+    "react/exhaustive-deps": "error",
+    "react/jsx-no-undef": "error",
+    "react/rules-of-hooks": "error",
+    "jsx-a11y/control-has-associated-label": ["error", { "depth": 5 }],
+    "jsx-a11y/prefer-tag-over-role": "off"
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*.test.js", "src/setupTests.js", "src/test/**/*.js"],
+      "env": { "browser": true, "vitest": true }
+    },
+    {
+      "files": ["tailwind.config.js", "src/Postcss.config.js"],
+      "env": { "commonjs": true, "node": true }
+    }
+  ],
+  "ignorePatterns": ["build/", "coverage/"]
+}

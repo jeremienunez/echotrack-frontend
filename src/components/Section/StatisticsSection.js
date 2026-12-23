@@ -1,7 +1,7 @@
 import React from 'react';
-import { MetricCard } from '../components';
+import MetricCard from '../MetricCard';
 import { Car, BarChart, Award } from 'lucide-react';
-import FleetPerformanceChart from '../components/FleetPerformanceChart';
+import FleetPerformanceChart from '../FleetPerformanceChart';
 
 const StatisticsSection = () => (
   <section id="statistiques" className="bg-white py-24">

@@ -1,14 +1,21 @@
 import React from 'react';
+import { useEscapeKey } from '../utils/useEscapeKey';
 import './TermsModal.css'; // Assurez-vous de créer et d'importer un fichier CSS pour le style
 
 const TermsModal = ({ isOpen, onClose }) => {
+  useEscapeKey(isOpen, onClose);
+
   if (!isOpen) return null;
 
+  const closeOnBackdrop = (event) => {
+    if (event.target === event.currentTarget) onClose();
+  };
+
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={e => e.stopPropagation()}>
+    <div className="modal-overlay" role="presentation" onClick={closeOnBackdrop}>
+      <div className="modal-content" role="dialog" aria-modal="true" aria-labelledby="terms-modal-title">
         <div className="modal-header">
-          <h2>Conditions Générales d'Utilisation</h2>
+          <h2 id="terms-modal-title">Conditions Générales d'Utilisation</h2>
         </div>
         
         <div className="modal-body">

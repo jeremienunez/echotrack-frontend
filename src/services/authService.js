@@ -1,6 +1,5 @@
 import axios from 'axios';
-
-const API_URL =   process.env.REACT_APP_API_BASE_URL || 'http://localhost:3000'
+import { API_BASE_URL as API_URL } from '../config';
 
 const authService = {
   async login(credentials) {

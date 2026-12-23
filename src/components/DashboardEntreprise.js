@@ -7,8 +7,9 @@ import {
   Bell, ChevronDown, Settings, LogOut, Navigation, Leaf, 
   Target, TrendingDown, Award, AlertCircle, Users, Key, Database, Shield, HelpCircle, 
   BarChart2, Activity, Search, Filter, Download, PlusCircle,X,
-  Trash2, Edit, RefreshCw, MapPin, Mail
+  Trash2, Edit, RefreshCw, MapPin
 } from 'lucide-react';
+import { useEscapeKey } from '../utils/useEscapeKey';
 import DemoVehicleLocation from '../components/Section/VehicleLocationmap';
 
 // ---- Données d'exemple ----
@@ -129,7 +130,7 @@ const SearchBar = ({ placeholder, onSearch }) => (
   </div>
 );
 
-const ActionButton = ({ icon: Icon, label, onClick, variant = 'primary' }) => {
+const ActionButton = ({ icon: Icon, label, onClick, variant = 'primary', disabled = false }) => {
   const baseClasses = "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors";
   const variants = {
     primary: "bg-green-600 text-white hover:bg-green-700",
@@ -139,8 +140,10 @@ const ActionButton = ({ icon: Icon, label, onClick, variant = 'primary' }) => {
 
   return (
     <button 
-      className={`${baseClasses} ${variants[variant]}`}
+      className={`${baseClasses} ${variants[variant]} disabled:opacity-50 disabled:cursor-not-allowed`}
       onClick={onClick}
+      disabled={disabled}
+      title={disabled ? 'Pas encore disponible' : undefined}
     >
       <Icon className="w-4 h-4" />
       {label}
@@ -313,14 +316,19 @@ const DashboardContent = ({ selectedPeriod, setSelectedPeriod }) => (
   </div>
 );
 
-const UsersContent = ({ setShowUserModal, setSearchTerm }) => (
+const matchesSearch = (user, searchTerm) => {
+  const term = searchTerm.trim().toLowerCase();
+  return `${user.name} ${user.email} ${user.role}`.toLowerCase().includes(term);
+};
+
+const UsersContent = ({ searchTerm, setSearchTerm }) => (
   <div className="space-y-6">
     <div className="flex justify-between items-center">
       <h2 className="text-2xl font-bold">Gestion des Utilisateurs</h2>
       <ActionButton 
         icon={PlusCircle} 
         label="Nouvel Utilisateur" 
-        onClick={() => setShowUserModal(true)} 
+        disabled
       />
     </div>
 
@@ -333,13 +341,13 @@ const UsersContent = ({ setShowUserModal, setSearchTerm }) => (
         icon={Filter} 
         label="Filtres" 
         variant="secondary"
-        onClick={() => {}} 
+        disabled
       />
       <ActionButton 
         icon={Download} 
         label="Exporter" 
         variant="secondary"
-        onClick={() => {}} 
+        disabled
       />
     </div>
 
@@ -356,7 +364,7 @@ const UsersContent = ({ setShowUserModal, setSearchTerm }) => (
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {usersData.map((user) => (
+            {usersData.filter((user) => matchesSearch(user, searchTerm)).map((user) => (
               <tr key={user.id} className="hover:bg-gray-50">
                 <td className="px-6 py-4">
                   <div className="flex items-center gap-3">
@@ -387,13 +395,13 @@ const UsersContent = ({ setShowUserModal, setSearchTerm }) => (
                 </td>
                 <td className="px-6 py-4">
                   <div className="flex items-center gap-2">
-                    <button className="p-1 hover:bg-gray-100 rounded">
+                    <button className="p-1 hover:bg-gray-100 rounded" aria-label={`Modifier ${user.name}`}>
                       <Edit className="w-4 h-4 text-gray-500" />
                     </button>
-                    <button className="p-1 hover:bg-gray-100 rounded">
+                    <button className="p-1 hover:bg-gray-100 rounded" aria-label={`Réinitialiser ${user.name}`}>
                       <RefreshCw className="w-4 h-4 text-gray-500" />
                     </button>
-                    <button className="p-1 hover:bg-gray-100 rounded text-red-500">
+                    <button className="p-1 hover:bg-gray-100 rounded text-red-500" aria-label={`Supprimer ${user.name}`}>
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -423,10 +431,10 @@ const ApiContent = () => (
                 <p className="text-sm text-gray-500">Créée le {keyData.createdAt}</p>
               </div>
               <div className="flex items-center gap-2">
-                <button className="p-1 hover:bg-gray-100 rounded text-gray-500">
+                <button className="p-1 hover:bg-gray-100 rounded text-gray-500" aria-label={`Renouveler ${keyData.name}`}>
                   <RefreshCw className="w-4 h-4" />
                 </button>
-                <button className="p-1 hover:bg-gray-100 rounded text-red-500">
+                <button className="p-1 hover:bg-gray-100 rounded text-red-500" aria-label={`Supprimer ${keyData.name}`}>
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
@@ -657,6 +665,7 @@ const NavigationBar = ({ activeSection, setActiveSection, isMobile, setShowModal
                   setShowModal(true);
                 }
               }}
+              aria-label={item.label}
               className={`flex items-center gap-2 px-3 py-2 rounded-lg whitespace-nowrap transition-colors ${
                 activeSection === item.id
                   ? 'bg-green-100 text-green-700'
@@ -693,7 +702,7 @@ const Header = ({ isProfileOpen, setIsProfileOpen, isMobile }) => (
         
         <div className="flex items-center gap-4">
           <div className="relative">
-            <button className="p-2 hover:bg-gray-100 rounded-full relative">
+            <button className="p-2 hover:bg-gray-100 rounded-full relative" aria-label="Notifications">
               <Bell className="w-5 h-5 text-gray-600" />
               <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-white" />
             </button>
@@ -703,6 +712,8 @@ const Header = ({ isProfileOpen, setIsProfileOpen, isMobile }) => (
             <button 
               onClick={() => setIsProfileOpen(!isProfileOpen)}
               className="flex items-center gap-2 px-3 py-2 hover:bg-gray-100 rounded-lg"
+              aria-label="Mon compte"
+              aria-expanded={isProfileOpen}
             >
               <div className="w-8 h-8 bg-gradient-to-br from-green-500 to-green-600 rounded-full flex items-center justify-center">
                 <span className="text-white font-medium">JD</span>
@@ -751,17 +762,17 @@ const DashboardEntreprise = () => {
   const [selectedPeriod, setSelectedPeriod] = useState('6m');
   const [activeSection, setActiveSection] = useState('dashboard');
   const [searchTerm, setSearchTerm] = useState('');
-  const [showUserModal, setShowUserModal] = useState(false);
 
   // Pour la modal sur mobile
   const [showModal, setShowModal] = useState(false);
+  useEscapeKey(isMobile && showModal, () => setShowModal(false));
 
   const renderContent = () => {
     switch (activeSection) {
       case 'dashboard':
         return <DashboardContent selectedPeriod={selectedPeriod} setSelectedPeriod={setSelectedPeriod} />;
       case 'users':
-        return <UsersContent setShowUserModal={setShowUserModal} setSearchTerm={setSearchTerm} />;
+        return <UsersContent searchTerm={searchTerm} setSearchTerm={setSearchTerm} />;
       case 'fleet-location':
         return <DemoVehicleLocation />;
       case 'trips':
@@ -805,11 +816,11 @@ const DashboardEntreprise = () => {
       {/* Sur mobile, on utilise une modal pour afficher le contenu au clic sur une icône */}
       {isMobile && showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black bg-opacity-50" onClick={() => setShowModal(false)} />
+          <div className="absolute inset-0 bg-black bg-opacity-50" role="presentation" onClick={() => setShowModal(false)} />
           <div className="relative bg-white rounded-lg p-4 w-full max-w-md h-[80vh] overflow-auto">
             <div className="flex justify-between items-center mb-4">
               <h4 className="text-lg font-semibold">{navigationItems.find(item => item.id === activeSection)?.label}</h4>
-              <button onClick={() => setShowModal(false)}>
+              <button onClick={() => setShowModal(false)} aria-label="Fermer">
                 <X className="w-5 h-5" />
               </button>
             </div>

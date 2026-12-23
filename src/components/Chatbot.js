@@ -94,8 +94,6 @@ const Chatbot = () => {
   const [errorDetails, setErrorDetails] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
   const messageContainerRef = useRef(null);
-  const dragRef = useRef(null);
-  const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
     const handleResize = () => {
@@ -200,11 +198,6 @@ const Chatbot = () => {
     }
   };
 
-  // Fonction pour gérer le déplacement du Chatbot
-  const handleDrag = (event, info) => {
-    // Vous pouvez implémenter des logiques supplémentaires ici si nécessaire
-  };
-
   return (
     <div className="fixed bottom-6 right-6 z-50">
       <AnimatePresence>
@@ -222,7 +215,6 @@ const Chatbot = () => {
             drag
             dragConstraints={{ top: 0, left: 0, right: 0, bottom: 0 }}
             dragElastic={0.2}
-            onDragEnd={handleDrag}
             // Positionnement réactif
             style={{
               left: window.innerWidth <= 768 ? '50%' : 'auto',
