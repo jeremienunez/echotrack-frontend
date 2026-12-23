@@ -116,7 +116,7 @@ describe('connexion', () => {
     await logIn();
 
     await arriveOn('/dashboard-utilisateur');
-    expect(await screen.findByRole('heading', { name: 'Bonjour lea' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Mes trajets' })).toBeInTheDocument();
     expect(calls[0].body).toEqual({ email: 'lea@exemple.test', password: PASSWORD });
   });
 

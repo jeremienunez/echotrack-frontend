@@ -157,3 +157,18 @@ export const pinGeometry = () => {
 
 // Toit à deux pans, faîtage adouci, pour une maison de 1 sur 1.
 export const roofGeometry = () => profile([[-0.58, 0, 0.05], [0.58, 0, 0.05], [0, 0.62, 0.14]], 1.14, 0.05);
+
+// Cylindre aux bords doux, posé sur le sol.
+export const cylinder = (radius, height, bevel = 0.12) => {
+  const points = [[0, 0], [radius - bevel, 0]];
+  for (let step = 1; step <= 5; step += 1) {
+    const angle = (step / 5) * (Math.PI / 2);
+    points.push([radius - bevel + Math.sin(angle) * bevel, bevel - Math.cos(angle) * bevel]);
+  }
+  for (let step = 0; step <= 5; step += 1) {
+    const angle = (step / 5) * (Math.PI / 2);
+    points.push([radius - bevel + Math.cos(angle) * bevel, height - bevel + Math.sin(angle) * bevel]);
+  }
+  points.push([0, height]);
+  return new LatheGeometry(points.map(([x, y]) => new Vector2(x, y)), 64);
+};

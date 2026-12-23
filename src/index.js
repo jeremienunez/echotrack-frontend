@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'; // Import correct de createRoot
 import App from './App';
 import { Provider } from 'react-redux';
 import store from './store';
-import '@fontsource-variable/anybody/wdth.css';
+import '@fontsource-variable/sora';
 import '@fontsource-variable/instrument-sans';
 import '@fontsource-variable/figtree';
 import './styles/variables.css';

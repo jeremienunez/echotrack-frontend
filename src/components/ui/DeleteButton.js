@@ -21,7 +21,7 @@ export const DeleteButton = ({ label, onDelete }) => {
       <button
         type="button"
         aria-label={`Supprimer ${label}`}
-        className="grid h-11 w-11 place-items-center rounded-xl text-trace-700 hover:bg-trace-100"
+        className="grid h-11 w-11 place-items-center rounded-full text-prune-500 hover:bg-prune-100 hover:text-prune-900"
         onClick={() => setIsConfirming(true)}
       >
         <Trash2 className="h-5 w-5" aria-hidden="true" />
@@ -34,7 +34,7 @@ export const DeleteButton = ({ label, onDelete }) => {
       <button
         type="button"
         aria-label={`Confirmer la suppression de ${label}`}
-        className="min-h-11 px-3 rounded-xl bg-trace-700 text-white font-semibold hover:bg-prune-900 disabled:opacity-50"
+        className="min-h-11 px-3 rounded-full bg-prune-900 text-white font-semibold hover:bg-prune-700 disabled:opacity-50"
         disabled={isDeleting}
         onClick={handleConfirm}
       >
@@ -42,7 +42,7 @@ export const DeleteButton = ({ label, onDelete }) => {
       </button>
       <button
         type="button"
-        className="min-h-11 px-3 rounded-xl bg-prune-100 text-prune-900 font-semibold hover:bg-prune-200 disabled:opacity-50"
+        className="min-h-11 px-3 rounded-full bg-prune-100 text-prune-900 font-semibold hover:bg-prune-200 disabled:opacity-50"
         disabled={isDeleting}
         onClick={() => setIsConfirming(false)}
       >

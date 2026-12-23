@@ -49,7 +49,7 @@ const PhraseCarousel = ({ phrases, onClick }) => {
               ? 'opacity-0 translate-y-8' 
               : 'opacity-100 translate-y-0'
             }
-            bg-prune-800 hover:bg-prune-700 text-white rounded-2xl px-6 py-3 
+            bg-prune-900 hover:bg-prune-700 text-white rounded-2xl px-6 py-3 
             backdrop-blur-sm text-sm line-clamp-2 min-h-[48px] flex items-center justify-center
             shadow-sm hover:shadow-md`}
         >
@@ -77,7 +77,7 @@ const formatBotMessage = (text) => {
   message = message.replace(/\*\*\*(.*?)\*\*\*/g, '<span class="font-semibold text-prune-900">$1</span>');
   
   // Conversion des listes avec puces
-  message = message.replace(/\* (.*?)(\n|$)/g, '<div class="flex items-center gap-2 my-1"><div class="w-1.5 h-1.5 bg-citron-400 rounded-full"></div><span>$1</span></div>');
+  message = message.replace(/\* (.*?)(\n|$)/g, '<div class="flex items-center gap-2 my-1"><div class="w-1.5 h-1.5 bg-trace-500 rounded-full"></div><span>$1</span></div>');
 
   // Conversion des listes numérotées
   message = message.replace(/(\d+)\. (.*?)(\n|$)/g, '<div class="flex items-start gap-2 my-1"><span class="min-w-[24px] h-6 flex items-center justify-center bg-prune-100 rounded-full text-sm">$1</span><span>$2</span></div>');
@@ -232,8 +232,8 @@ const Chatbot = () => {
               transform: window.innerWidth <= 768 ? 'translateX(-50%)' : 'none',
             }}
           >
-            <div className="absolute -top-20 -left-20 w-40 h-40 bg-citron-400/20 rounded-full blur-xl"></div>
-            <div className="absolute -bottom-20 -right-20 w-40 h-40 bg-citron-400/20 rounded-full blur-xl"></div>
+            <div className="absolute -top-20 -left-20 w-40 h-40 bg-prune-300/30 rounded-full blur-xl"></div>
+            <div className="absolute -bottom-20 -right-20 w-40 h-40 bg-prune-300/30 rounded-full blur-xl"></div>
 
             {/* Header du Chatbot avec handle de glisser seulement sur les grands écrans */}
             <div className="bg-prune-900 backdrop-blur-sm p-4 flex justify-between items-center rounded-t-[40px] cursor-move drag-handle">
@@ -296,7 +296,7 @@ const Chatbot = () => {
                   onChange={e => setUserInput(e.target.value)}
                   onKeyPress={e => e.key === 'Enter' && !loading && sendMessage()}
                   placeholder="Écrivez votre message..."
-                  className="flex-1 bg-transparent px-3 py-1.5 focus:outline-none text-base text-prune-800"
+                  className="flex-1 bg-transparent px-3 py-1.5 focus:outline-none text-base text-prune-900"
                   disabled={loading}
                   aria-label="Saisir votre message"
                 />
@@ -325,7 +325,7 @@ const Chatbot = () => {
             className="bg-prune-900 text-white p-4 rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-110 relative group"
             aria-label="Ouvrir le chatbot"
           >
-            <div className="absolute inset-0 bg-citron-400/60 rounded-full blur-lg opacity-50 group-hover:opacity-70 transition-opacity"></div>
+            <div className="absolute inset-0 bg-prune-300/30 rounded-full blur-lg opacity-50 group-hover:opacity-70 transition-opacity"></div>
             <MessageCircle size={24} className="relative z-10" />
           </motion.button>
         )}

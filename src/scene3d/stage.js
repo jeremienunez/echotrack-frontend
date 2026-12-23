@@ -2,8 +2,8 @@
 // La scène Three.js : un monde blanc et lisse, des véhicules prune, et une seule chose en couleur vive, la trace de CO₂.
 import {
   AmbientLight, BufferAttribute, BufferGeometry, Color, DirectionalLight, DynamicDrawUsage, Fog, Group, HemisphereLight,
-  InstancedMesh, LatheGeometry, Mesh, MeshStandardMaterial, NeutralToneMapping, Object3D, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Scene,
-  SphereGeometry, Vector2, Vector3, WebGLRenderer
+  InstancedMesh, Mesh, MeshStandardMaterial, NeutralToneMapping, Object3D, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Scene,
+  SphereGeometry, Vector3, WebGLRenderer
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -11,7 +11,7 @@ import { EMISSION_FACTORS } from '../utils/journeys';
 import {
   coilHeight, createRibbon, createWinding, fillRibbon, lerp, ROAD_LENGTH, ROAD_START, roadAt, roundedSection, smooth, span, STOPS
 } from './curves';
-import { createVehicles, mesh, pinGeometry, roofGeometry, treeGeometry, trunkGeometry } from './models';
+import { createVehicles, cylinder, mesh, pinGeometry, roofGeometry, treeGeometry, trunkGeometry } from './models';
 
 export const COLORS = { trace: '#ff4a2b', prune: '#2a1628', day: '#e4e0df', evening: '#a5929d', night: '#1f101d' };
 
@@ -47,20 +47,6 @@ const strip = (width, height, radius, y, from, to, rings, material) => {
   const ribbon = createRibbon(rings, points.length);
   fillRibbon(ribbon, { points, middle: height / 2 }, (ring) => ({ ...roadAt(lerp(from, to, ring / (rings - 1))), y }));
   return mesh(toGeometry(ribbon), material, [0, 0, 0], { cast: false, receive: true });
-};
-
-const cylinder = (radius, height, bevel = 0.12) => {
-  const points = [[0, 0], [radius - bevel, 0]];
-  for (let step = 1; step <= 5; step += 1) {
-    const angle = (step / 5) * (Math.PI / 2);
-    points.push([radius - bevel + Math.sin(angle) * bevel, bevel - Math.cos(angle) * bevel]);
-  }
-  for (let step = 0; step <= 5; step += 1) {
-    const angle = (step / 5) * (Math.PI / 2);
-    points.push([radius - bevel + Math.cos(angle) * bevel, height - bevel + Math.sin(angle) * bevel]);
-  }
-  points.push([0, height]);
-  return new LatheGeometry(points.map(([x, y]) => new Vector2(x, y)), 64);
 };
 
 const createMaterials = () => ({
@@ -356,12 +342,12 @@ export const createStage = ({ canvas, context, months, isLight = false }) => {
 
     const wide = smooth(overview);
     if (wide > 0) {
-      const away = isNarrow ? 214 : 128;
+      const away = isNarrow ? 238 : 128;
       nextTarget.set(0, 0, 1.5);
       nextPosition.set(away * 0.1, away * 0.86, away * 0.5);
       mixVector(position, position, nextPosition, wide);
       mixVector(target, target, nextTarget, wide);
-      reach = lerp(reach, 250, wide);
+      reach = lerp(reach, 280, wide);
     }
     const close = smooth(span(coil, 0.05, 0.8));
     if (close > 0) {

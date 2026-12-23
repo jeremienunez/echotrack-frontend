@@ -43,13 +43,13 @@ export const Dialog = ({ children, open, onClose, labelledBy, className }) => {
 
   return (
     <div className="fixed inset-0 z-[1100]">
-      <div className="fixed inset-0 bg-prune-950/70" role="presentation" onClick={onClose} />
+      <div className="fixed inset-0 bg-prune-950/50" role="presentation" onClick={onClose} />
       <div className="pointer-events-none fixed inset-0 flex items-end justify-center sm:items-center sm:p-4">
         <div
           ref={panelRef}
           tabIndex={-1}
           className={cn(
-            'arrive pointer-events-auto relative w-full rounded-t-3xl bg-white p-5 focus:outline-none sm:rounded-3xl sm:p-7',
+            'arrive pointer-events-auto relative w-full max-h-[94vh] overflow-y-auto rounded-t-[2rem] bg-white p-6 focus:outline-none sm:rounded-[2rem] sm:p-10',
             className ?? 'max-w-md'
           )}
           role="dialog"

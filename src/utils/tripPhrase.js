@@ -43,7 +43,7 @@ const pastDate = (now, day, month, year) => {
 const pad = (value) => String(value).padStart(2, '0');
 
 // Format attendu par un champ datetime-local.
-const toFieldValue = (date) => (
+export const toFieldValue = (date) => (
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 );
 

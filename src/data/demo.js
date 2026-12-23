@@ -1,4 +1,4 @@
-// src/scene/demo.js
+// src/data/demo.js
 // Trajets de démonstration de la page d'accueil, toujours annoncés comme tels à l'écran.
 // Les émissions passent par le calcul de l'application : rien n'est écrit à la main.
 import { calculateEmissions, formatMonth } from '../utils/journeys';

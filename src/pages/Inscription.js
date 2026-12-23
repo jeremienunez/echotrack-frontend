@@ -59,9 +59,7 @@ const Inscription = () => {
 
   return (
     <AuthLayout
-      light={0.04}
       title="Créer un compte"
-      description="Pour enregistrer vos trajets et suivre leur CO₂."
       footer={(
         <>
           Déjà inscrit ?{' '}

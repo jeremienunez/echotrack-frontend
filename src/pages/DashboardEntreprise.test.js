@@ -32,7 +32,8 @@ const STATS = {
 
 const ROUTES = { 'GET /admin/users': usersReply, 'GET /admin/stats': reply(200, STATS) };
 
-const statistic = (label) => screen.getByText(label, { selector: 'p' }).nextSibling;
+// Le grand chiffre du mois choisi, juste sous son nom.
+const headline = () => screen.getAllByRole('heading', { level: 2 })[0].nextSibling;
 
 beforeEach(() => {
   store.dispatch(logout());
@@ -45,7 +46,7 @@ test('affiche les utilisateurs de l\'API, page par page', async () => {
 
   const row = (await screen.findByText('tom@exemple.test')).closest('tr');
   expect(within(row).getByText('Utilisateur')).toBeInTheDocument();
-  expect(within(row).getByText('Inactif')).toBeInTheDocument();
+  expect(within(row).getByText('inactif')).toBeInTheDocument();
   expect(screen.getByText('Léa Martin')).toBeInTheDocument();
   expect(screen.getByText('11 utilisateurs, page 1 sur 2')).toBeInTheDocument();
   expect(calls.find(({ key }) => key === 'GET /admin/users').params).toEqual({ page: 1, limit: 10 });
@@ -87,7 +88,7 @@ test('un refus de l\'API est expliqué et ne ferme pas la session', async () => 
   Object.assign(routes, ROUTES);
   await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
   expect(await screen.findByText('tom@exemple.test')).toBeInTheDocument();
-  await waitFor(() => expect(statistic('Véhicules')).toHaveTextContent('7'));
+  await waitFor(() => expect(headline()).toHaveTextContent('50 kg'));
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
@@ -95,14 +96,15 @@ test('affiche les chiffres de toute l\'entreprise', async () => {
   installFakeApi(ROUTES);
   logInAs({ role: 'ADMIN' });
   renderApp('/dashboard-entreprise');
-  expect(statistic('Trajets')).toHaveTextContent('—');
+  expect(headline()).toHaveTextContent('—');
 
-  expect(await screen.findByText('9 actifs')).toBeInTheDocument();
-  expect(statistic('Utilisateurs')).toHaveTextContent('11');
-  expect(statistic('Trajets')).toHaveTextContent('42');
-  expect(statistic('Émissions totales')).toHaveTextContent('204 kg');
-  expect(screen.getByText('0,133 kg par km')).toBeInTheDocument();
-  expect(screen.getByText('de CO₂ en décembre, toute l\'entreprise')).toBeInTheDocument();
+  expect(await screen.findByText(/Depuis le début/)).toHaveTextContent(
+    'Depuis le début : 9 comptes actifs sur 11, 7 véhicules, 42 trajets, 1 530 km et 204 kg de CO₂.'
+  );
+  expect(headline()).toHaveTextContent('50 kg');
+  expect(screen.getByText('10 kg de plus qu\'en novembre.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'août : 10 kg de CO₂' }));
+  expect(headline()).toHaveTextContent('10 kg');
 
   const months = within(screen.getByRole('table', { name: /par mois/i })).getAllByRole('row');
   expect(months).toHaveLength(6);
@@ -110,7 +112,7 @@ test('affiche les chiffres de toute l\'entreprise', async () => {
   expect(months[5]).toHaveTextContent('déc.50');
 
   const ranking = screen.getAllByRole('listitem').map(({ textContent }) => textContent);
-  expect(ranking).toEqual(['Karim Benali80 kg12 trajets, 39 % du total', 'nora20,5 kg1 trajet, 10 % du total']);
+  expect(ranking).toEqual(['Karim Benali80 kg', 'nora20,5 kg']);
 });
 
 test('une API sans la route des chiffres laisse la liste des comptes utilisable', async () => {
@@ -120,5 +122,5 @@ test('une API sans la route des chiffres laisse la liste des comptes utilisable'
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Chiffres indisponibles');
   expect(await screen.findByText('tom@exemple.test')).toBeInTheDocument();
-  expect(statistic('Trajets')).toHaveTextContent('—');
+  expect(headline()).toHaveTextContent('—');
 });

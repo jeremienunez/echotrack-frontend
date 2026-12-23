@@ -87,7 +87,7 @@ export const VehiclesModal = ({ isOpen, onClose, vehicles, onAdd, onRemove }) =>
               const name = `${vehicle.brand} ${vehicle.model}`;
               return (
                 <li key={vehicle.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-prune-50 p-3 pl-4">
-                  <Car className="w-5 h-5 text-prune-600" />
+                  <Car className="w-5 h-5 text-prune-500" />
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold break-words">{name}</p>
                     <p className="text-sm text-prune-500">
@@ -105,15 +105,15 @@ export const VehiclesModal = ({ isOpen, onClose, vehicles, onAdd, onRemove }) =>
           <h4 className="titre mb-4 text-lg">Ajouter un véhicule</h4>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
-              <label htmlFor="vehicle-brand" className="mb-1.5 block font-semibold">Marque</label>
+              <label htmlFor="vehicle-brand" className="mb-1.5 block text-prune-500">Marque</label>
               <Input id="vehicle-brand" name="brand" value={form.brand} onChange={handleChange} pattern=".*\S.*" required />
             </div>
             <div>
-              <label htmlFor="vehicle-model" className="mb-1.5 block font-semibold">Modèle</label>
+              <label htmlFor="vehicle-model" className="mb-1.5 block text-prune-500">Modèle</label>
               <Input id="vehicle-model" name="model" value={form.model} onChange={handleChange} pattern=".*\S.*" required />
             </div>
             <div>
-              <label htmlFor="vehicle-year" className="mb-1.5 block font-semibold">Année</label>
+              <label htmlFor="vehicle-year" className="mb-1.5 block text-prune-500">Année</label>
               <Input
                 id="vehicle-year"
                 name="year"
@@ -126,7 +126,7 @@ export const VehiclesModal = ({ isOpen, onClose, vehicles, onAdd, onRemove }) =>
               />
             </div>
             <div>
-              <label htmlFor="vehicle-plate" className="mb-1.5 block font-semibold">Immatriculation (facultatif)</label>
+              <label htmlFor="vehicle-plate" className="mb-1.5 block text-prune-500">Immatriculation (facultatif)</label>
               <Input id="vehicle-plate" name="licensePlate" value={form.licensePlate} onChange={handleChange} />
             </div>
           </div>

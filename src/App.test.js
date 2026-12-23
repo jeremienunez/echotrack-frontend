@@ -6,9 +6,10 @@ test('affiche la page d\'accueil avec ses accès au compte', () => {
   renderApp();
 
   expect(
-    screen.getByRole('heading', { level: 1, name: /trajets de votre flotte/i })
+    screen.getByRole('heading', { level: 1, name: 'Chaque trajet laisse une trace.' })
   ).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Connexion' })).toHaveAttribute('href', '/connexion');
+  expect(screen.getByRole('link', { name: 'Commencer' })).toHaveAttribute('href', '/inscription');
   expect(screen.getByRole('link', { name: 'Créer un compte' })).toHaveAttribute('href', '/inscription');
 });
 
@@ -55,22 +56,27 @@ test('le lien de confidentialité ouvre la partie données personnelles, sans qu
   scrollIntoView.mockRestore();
 });
 
-test('le calculateur applique les facteurs de l\'application à la distance choisie', () => {
+test('la phrase à trous applique les facteurs de l\'application', async () => {
   renderApp();
+  const amount = () => document.querySelector('#essayer [aria-live]');
+  expect(amount()).toHaveTextContent('86,95 kg de CO₂');
 
-  fireEvent.change(screen.getByLabelText('Distance du trajet'), { target: { value: '100' } });
+  fireEvent.change(screen.getByLabelText('Distance (km)'), { target: { value: '100' } });
+  expect(amount()).toHaveTextContent('18,5 kg');
 
-  const amountOf = (mode) => screen.getByText(mode, { selector: 'dt' }).nextSibling;
-  expect(amountOf('En voiture')).toHaveTextContent('18,5 kg');
-  expect(amountOf('Train')).toHaveTextContent('8,9 kg');
-  expect(amountOf('À vélo')).toHaveTextContent('0 kg');
+  const demo = within(document.querySelector('#essayer'));
+  await userEvent.click(demo.getByRole('radio', { name: 'Train' }));
+  expect(amount()).toHaveTextContent('8,9 kg');
+  expect(screen.getByText(/100 km × 0,089 kg par kilomètre/)).toBeInTheDocument();
+  await userEvent.click(demo.getByRole('radio', { name: 'Vélo' }));
+  expect(amount()).toHaveTextContent('0 kg');
 });
 
 test('l\'accueil ne propose rien qui ne marche pas', () => {
   renderApp();
 
-  // Ni contact, ni newsletter sans route dans l'API : le seul champ de texte est l'essai de saisie, sans envoi.
-  expect(screen.getAllByRole('textbox')).toEqual([screen.getByLabelText('Écrivez votre trajet en une phrase')]);
+  // Ni contact, ni newsletter sans route dans l'API : les seuls champs de texte sont l'essai de saisie, sans envoi.
+  expect(screen.getAllByRole('textbox')).toEqual([screen.getByLabelText('Départ'), screen.getByLabelText('Arrivée')]);
   expect(document.querySelectorAll('[type="submit"]')).toHaveLength(0);
   expect(screen.queryByRole('button', { name: 'Ouvrir le chatbot' })).not.toBeInTheDocument();
 });
@@ -82,43 +88,29 @@ test('une adresse inconnue affiche une page dédiée qui ramène à l\'accueil',
   await userEvent.click(screen.getByRole('link', { name: /retour à l'accueil/i }));
 
   expect(window.location.pathname).toBe('/');
-  expect(screen.getByRole('heading', { level: 1, name: /trajets de votre flotte/i })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Chaque trajet laisse une trace.' })).toBeInTheDocument();
 });
 
-test('l\'essai de saisie montre ce qui est compris et ce qui manque', () => {
+test('le véhicule de l\'animation se choisit sans toucher à l\'essai de saisie', async () => {
   renderApp();
+  const scene = within(screen.getByRole('region', { name: 'Du trajet au bilan' }));
 
-  fireEvent.change(screen.getByLabelText('Écrivez votre trajet en une phrase'), { target: { value: 'Nice Toulon 150 km' } });
+  await userEvent.click(scene.getByRole('radio', { name: 'Avion', hidden: true }));
 
-  const understood = within(screen.getByRole('list', { name: 'Ce qui est compris' })).getAllByRole('listitem');
-  expect(understood.map(({ textContent }) => textContent)).toEqual([
-    'Nice → Toulon', '150 km', 'Mode ?', 'Départ ?', 'Durée ?', '27,75 kg CO₂',
-  ]);
-});
-
-test('le tableau de bord d\'essai annonce des données de démonstration et suit le mois choisi', async () => {
-  renderApp();
-
-  expect(screen.getAllByText(/données de démonstration/i).length).toBeGreaterThan(0);
-  const months = screen.getAllByRole('button', { name: /kg de CO₂$/ });
-  expect(months).toHaveLength(6);
-  await userEvent.click(months[2]);
-  expect(months[2]).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByText('Nice → Antibes')).toBeInTheDocument();
-
-  await userEvent.click(screen.getByRole('button', { name: 'À vélo' }));
-  expect(screen.getByText(/119 kg de moins/)).toBeInTheDocument();
+  expect(scene.getByRole('radio', { name: 'Avion', hidden: true })).toBeChecked();
+  expect(within(document.querySelector('#essayer')).getByRole('radio', { name: 'Voiture' })).toBeChecked();
+  expect(scene.getByText('Trajets d\'exemple')).toBeInTheDocument();
 });
 
 describe('avec moins de mouvement', () => {
   afterEach(() => { delete window.matchMedia; });
 
-  test('le récit s\'affiche en images fixes, avec le même titre', () => {
+  test('le récit garde ses textes et montre une vue fixe à la fois', () => {
     window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
     renderApp();
 
-    expect(screen.getByRole('heading', { level: 1, name: /trajets de votre flotte/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'La surface est le CO₂' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Véhicule de l\'animation' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Chaque trajet laisse une trace.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Nice – Lyon, en une seule trace.' })).toBeInTheDocument();
+    expect(document.querySelector('picture img')).toHaveAttribute('alt', '');
   });
 });

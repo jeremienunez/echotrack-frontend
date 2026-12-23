@@ -48,9 +48,7 @@ const Login = () => {
 
   return (
     <AuthLayout
-      light={0.33}
       title="Connexion"
-      description="Retrouvez vos trajets et vos émissions."
       footer={(
         <>
           Vous n'avez pas de compte ?{' '}
@@ -59,7 +57,7 @@ const Login = () => {
       )}
     >
       {notice && (
-        <p role="status" className="mb-5 rounded-xl bg-citron-200 px-4 py-3">{notice}</p>
+        <p role="status" className="mb-5 rounded-2xl bg-prune-50 px-4 py-3">{notice}</p>
       )}
       <Formik initialValues={initialValues} validationSchema={validationSchema} onSubmit={onSubmit}>
         {({ isSubmitting }) => (

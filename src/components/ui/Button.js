@@ -3,16 +3,15 @@ import { cn } from './utils';
 
 const VARIANTS = {
   default: 'bg-prune-900 text-white hover:bg-prune-700',
-  accent: 'bg-citron-400 text-prune-900 hover:bg-citron-500',
-  secondary: 'border-2 border-prune-900 bg-white text-prune-900 hover:bg-prune-50',
-  outline: 'border-2 border-white/40 text-white hover:border-white hover:bg-white/10',
+  light: 'bg-white text-prune-900 hover:bg-prune-100',
+  secondary: 'bg-prune-100 text-prune-900 hover:bg-prune-200',
   ghost: 'text-prune-900 underline-offset-4 hover:underline',
 };
 
 export const buttonClass = (variant = 'default', className) => cn(
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2',
-  'text-[15px] font-semibold transition active:scale-[0.97]',
-  'disabled:cursor-not-allowed disabled:opacity-50',
+  'inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6',
+  'text-base font-semibold transition active:scale-[0.97]',
+  'disabled:cursor-not-allowed disabled:opacity-40',
   VARIANTS[variant],
   className
 );

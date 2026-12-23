@@ -17,46 +17,45 @@
   }
 
   .sur-prune :focus-visible {
-    @apply outline-citron-400;
+    @apply outline-white;
   }
 }
 
 @layer components {
-  /* Titres et grands chiffres : une lettre large, comme un compteur. */
   .titre {
-    @apply font-display font-extrabold tracking-tight;
-    font-stretch: 125%;
-    line-height: 1.04;
+    @apply font-display font-semibold;
+    letter-spacing: -0.04em;
+    line-height: 1.06;
     text-wrap: balance;
   }
 
   .chiffre {
-    @apply font-display font-extrabold tracking-tight;
-    font-stretch: 118%;
+    @apply font-display font-semibold;
+    letter-spacing: -0.05em;
     font-variant-numeric: tabular-nums;
   }
 
-  .curseur {
-    @apply h-11 w-full cursor-pointer appearance-none bg-transparent;
+  /* Un blanc à remplir dans une phrase : le champ prend la largeur de ce qu'on y écrit. */
+  .blanc {
+    @apply relative inline-grid max-w-full border-b-2 border-prune-300 align-baseline transition-colors focus-within:border-prune-900;
   }
 
-  .curseur::-webkit-slider-runnable-track {
-    @apply h-2 rounded-full bg-current;
+  .blanc > * {
+    @apply col-start-1 row-start-1;
   }
 
-  .curseur::-moz-range-track {
-    @apply h-2 rounded-full bg-current;
+  .blanc > input {
+    @apply absolute inset-0 w-full min-w-0 bg-transparent placeholder:text-prune-300 focus:outline-none;
+    font: inherit;
+    letter-spacing: inherit;
+    appearance: textfield;
   }
 
-  .curseur::-webkit-slider-thumb {
-    @apply -mt-2.5 h-7 w-7 appearance-none rounded-full border-4 border-white bg-trace-500 shadow-md;
+  .blanc > input::-webkit-inner-spin-button {
+    appearance: none;
   }
 
-  .curseur::-moz-range-thumb {
-    @apply h-5 w-5 rounded-full border-4 border-white bg-trace-500 shadow-md;
-  }
-
-  /* Bandeau d'attente, à la place d'une donnée qui n'est pas encore arrivée. */
+  /* À la place d'une donnée qui n'est pas encore arrivée. */
   .attente {
     @apply block rounded-md bg-prune-100;
   }
@@ -64,7 +63,7 @@
 
 :root {
   --toastify-font-family: inherit;
-  --toastify-color-success: #2f6d50;
+  --toastify-color-success: #2a1628;
   --toastify-color-error: #b92a10;
   --toastify-color-info: #2a1628;
 }

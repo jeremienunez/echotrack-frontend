@@ -1,240 +1,235 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fitCanvas, SCENE_FONT, whenFontReady } from '../../scene/canvas';
-import { DEMO_MONTHS } from '../../scene/demo';
-import { clamp } from '../../scene/iso';
-import { drawJourney } from '../../scene/journey';
-import SceneStill from '../../scene/SceneStill';
-import { anchorAt, stateAt, stepAt } from '../../scene/timeline';
-import { TRIP_KM } from '../../scene/world';
-import { calculateEmissions, EMISSION_FACTORS, formatNumber } from '../../utils/journeys';
+import { ArrowDown } from 'lucide-react';
+import stillImage from '../../assets/scene/route.jpg';
+import stillImageMobile from '../../assets/scene/route-mobile.jpg';
+import { DEMO_MONTHS } from '../../data/demo';
+import { clamp, smooth, span, STOPS, TRIP_KM } from '../../scene3d/curves';
+import { calculateEmissions, formatNumber } from '../../utils/journeys';
 import { useReducedMotion } from '../../utils/useReducedMotion';
+import { canUse3d } from '../../utils/webgl';
+import ModePicker from '../ModePicker';
 import { buttonClass } from '../ui/Button';
-import ModeSwitch from './ModeSwitch';
+import { isNight, stateAt, stepAt, STEPS, travelledAt } from './story';
 
+const INTRO_SECONDS = 2.4;
 const SWAP_SECONDS = 0.9;
+const NARROW = 820;
+const SCENE_MODES = ['DRIVING', 'TRAIN', 'PLANE', 'BICYCLING'];
 
-const HERO = {
-  title: 'Les trajets de votre flotte laissent une trace',
-  text: 'EchoTrack enregistre chaque déplacement, estime son CO₂ et montre comment il évolue.',
+const LINES = {
+  trace: 'Plus elle est haute, plus vous polluez.',
+  modes: 'Changez de véhicule, elle change.',
+  carte: 'Nice – Lyon, en une seule trace.',
+  enroule: 'À l\'arrivée, elle s\'enroule.',
+  mois: 'Et votre mois se lit d\'un coup d\'œil.',
 };
 
-const ROAD_STEPS = [
-  { id: 'note', title: 'Un trajet part de Nice', text: 'Notez-le en une phrase : départ, arrivée, distance. EchoTrack fait le reste.' },
-  { id: 'trace', title: 'Il laisse une trace', text: 'Sa longueur, ce sont les kilomètres. Sa hauteur, le CO₂ émis à chaque kilomètre.' },
-  { id: 'modes', title: 'Changez de véhicule', text: 'La route est la même, la trace change de hauteur. À vélo, il ne reste qu\'un pointillé.' },
-];
-
-const nightSteps = (mode, kg) => [
-  {
-    id: 'surface',
-    title: 'La surface est le CO₂',
-    text: `${TRIP_KM} km × ${formatNumber(EMISSION_FACTORS[mode], 3)} = ${formatNumber(kg)} kg. Le même calcul que dans l'application.`,
-  },
-  { id: 'pli', title: 'La trace se plie', text: 'Elle change de forme, jamais de surface : ce sont toujours les mêmes kilos.' },
-  { id: 'mois', title: 'Et rejoint son mois', text: 'Chaque étage est un trajet. En jaune, celui que vous venez de suivre. Données de démonstration.' },
-];
-
-const HeroText = () => (
-  <>
-    <h1 className="titre text-[2.15rem] sm:text-5xl lg:text-[3.6rem]">{HERO.title}</h1>
-    <p className="mt-5 max-w-[24em] text-lg leading-snug sm:text-xl">{HERO.text}</p>
-    <div className="mt-7 flex flex-wrap gap-3">
-      <Link to="/inscription" className={buttonClass('default', 'px-6 py-3 text-base')}>Créer un compte</Link>
-      <a href="#calcul" className={buttonClass('secondary', 'px-6 py-3 text-base')}>Essayer le calcul</a>
-    </div>
-  </>
-);
-
-// Version calme : les moments clés du récit en images fixes, sans défilement lié.
-const FRAMES = [
-  { travel: 0.24, mode: 'DRIVING' },
-  { travel: 1, overview: 1, mode: 'DRIVING' },
-  { travel: 1, overview: 1, fold: 1, bilan: 1, mode: 'DRIVING' },
-];
-
-const stillOf = (state) => (ctx, size, font) => drawJourney(ctx, size, {
-  ...state, font, months: DEMO_MONTHS, tripKg: calculateEmissions(TRIP_KM, state.mode),
-});
-
-const drawHero = stillOf({ travel: 0.02, mode: 'DRIVING' });
-const drawFrames = FRAMES.map(stillOf);
-
-const CalmStory = () => {
-  const [surface, , month] = nightSteps('DRIVING', calculateEmissions(TRIP_KM, 'DRIVING'));
-  return (
-    <>
-      <section className="relative min-h-[44rem] overflow-hidden bg-peche-400">
-        <SceneStill draw={drawHero} className="absolute inset-0 h-full w-full" />
-        <div className="relative mx-auto max-w-7xl px-5 pt-28 sm:px-8 lg:pt-32">
-          <div className="max-w-xl"><HeroText /></div>
-        </div>
-      </section>
-      <ol className="grid bg-prune-950 text-peche-200 lg:grid-cols-3">
-        {[ROAD_STEPS[1], surface, month].map(({ id, title, text }, index) => (
-          <li key={id}>
-            <SceneStill draw={drawFrames[index]} className="h-80 w-full" />
-            <div className="px-5 py-8 sm:px-8">
-              <h2 className="titre text-2xl">{title}</h2>
-              <p className="mt-3">{text}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </>
-  );
-};
-
-const MovingStory = () => {
-  const sectionRef = useRef(null);
-  const canvasRef = useRef(null);
-  const kilometresRef = useRef(null);
-  const kilosRef = useRef(null);
-  const swapRef = useRef({ mode: 'DRIVING', previousMode: 'DRIVING', at: -Infinity });
-  const [mode, setMode] = useState('DRIVING');
-  const [step, setStep] = useState(0);
-
-  const changeMode = (next) => {
-    if (next === mode) return;
-    swapRef.current = { mode: next, previousMode: mode, at: performance.now() / 1000 };
-    setMode(next);
-  };
+// Relie le défilement à la scène Three.js. La scène est chargée à part : le texte n'attend pas la 3D.
+const useStory = ({ filmRef, stageRef, canvasRef, labelRefs, kilometresRef, kilosRef, swapRef, isCalm, onStep }) => {
+  const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
-    const [section, canvas] = [sectionRef.current, canvasRef.current];
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return undefined;
-
-    const started = performance.now() / 1000;
+    const [film, stageBox, canvas] = [filmRef.current, stageRef.current, canvasRef.current];
+    const has3d = canUse3d();
+    let isGone = false;
+    let isSeen = true;
+    let scene = null;
     let frame = 0;
-    let isVisible = true;
-    let size = fitCanvas(canvas);
+    let last = 0;
     let shown = null; // avancement affiché, qui rattrape en douceur celui du défilement
-    let last = started;
+    let intro = isCalm ? 1 : 0;
+    let size = { width: 1, height: 1 };
 
-    const paint = () => {
-      const now = performance.now() / 1000;
-      const { top, height } = section.getBoundingClientRect();
-      const target = clamp(-top / Math.max(1, height - window.innerHeight));
-      shown = shown === null ? target : shown + (target - shown) * (1 - Math.exp(-(now - last) * 9));
-      last = now;
-
-      const swap = swapRef.current;
-      const state = stateAt(shown);
-      if (size) {
-        drawJourney(ctx, size, {
-          ...state,
-          mode: swap.mode,
-          previousMode: swap.previousMode,
-          swap: clamp((now - swap.at) / SWAP_SECONDS),
-          intro: clamp((now - started) / 1.6),
-          time: now - started,
-          months: DEMO_MONTHS,
-          tripKg: calculateEmissions(TRIP_KM, swap.mode),
-          font: SCENE_FONT,
-          ...anchorAt(shown, size.width < 760),
-        });
-      }
-      const kilometres = Math.round(state.travel * TRIP_KM);
-      if (kilometresRef.current) kilometresRef.current.textContent = `${kilometres} km`;
-      if (kilosRef.current) kilosRef.current.textContent = `${formatNumber(calculateEmissions(kilometres, swap.mode))} kg`;
-      setStep(stepAt(shown));
+    const readScroll = () => {
+      const { top, height } = film.getBoundingClientRect();
+      return clamp(-top / Math.max(1, height - window.innerHeight));
     };
 
-    const loop = () => {
-      paint();
-      frame = isVisible ? requestAnimationFrame(loop) : 0;
+    const paint = (now) => {
+      frame = 0;
+      const delta = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const goal = readScroll();
+      const step = stepAt(goal);
+      if (isCalm) shown = STEPS[step].still;
+      else shown = shown === null ? goal : shown + (goal - shown) * Math.min(1, delta * 7);
+      const swap = swapRef.current;
+      intro = Math.min(1, intro + delta / INTRO_SECONDS);
+      swap.progress = isCalm ? 1 : Math.min(1, swap.progress + delta / SWAP_SECONDS);
+
+      const state = stateAt(shown, intro);
+      onStep(step, isNight(state));
+      const kilometres = Math.round(TRIP_KM * travelledAt(shown));
+      kilometresRef.current.textContent = `${formatNumber(kilometres)} km`;
+      kilosRef.current.textContent = formatNumber(calculateEmissions(kilometres, swap.mode));
+
+      if (!scene) return;
+      const isNarrow = size.width < NARROW;
+      scene.render({
+        ...state,
+        mode: swap.mode,
+        previousMode: swap.previousMode,
+        swap: swap.progress,
+        shiftX: isNarrow ? 0 : 0.15 - 0.03 * smooth(span(shown, 0.03, 0.12)),
+        // Sur téléphone, la carte descend sous le chiffre.
+        shiftY: isNarrow ? 0.05 + 0.035 * state.overview * (1 - state.coil) : 0.04,
+        time: isCalm ? 0 : now / 1000,
+      });
+      const showsTowns = shown > 0.04 && shown < 0.64 && (swap.mode !== 'PLANE' || shown > 0.52);
+      scene.labels().forEach(({ name, x, y, isMonth, isVisible }, index) => {
+        const label = labelRefs.current[index];
+        label.textContent = name;
+        label.style.opacity = isVisible && (isMonth || showsTowns) ? 1 : 0;
+        label.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+      });
+      if (!isCalm && isSeen) wake();
     };
     const wake = () => {
-      if (!frame && isVisible) frame = requestAnimationFrame(loop);
+      if (!frame && !isGone) frame = requestAnimationFrame(paint);
     };
 
-    // Rien n'est dessiné quand l'animation est hors de l'écran.
+    const fit = () => {
+      const { width, height } = stageBox.getBoundingClientRect();
+      if (!width || !height) return;
+      size = { width, height };
+      scene?.resize(width, height, Math.min(window.devicePixelRatio, width < NARROW ? 1.75 : 2));
+      wake();
+    };
+    const resize = new ResizeObserver(fit);
+    resize.observe(stageBox);
+    // Rien n'est dessiné quand le récit est hors de l'écran.
     const visibility = new IntersectionObserver(([entry]) => {
-      isVisible = entry.isIntersecting;
+      isSeen = entry.isIntersecting;
       wake();
     });
-    visibility.observe(section);
-    const resize = new ResizeObserver(() => { size = fitCanvas(canvas); });
-    resize.observe(canvas);
-    whenFontReady(wake);
+    visibility.observe(stageBox);
+    window.addEventListener('scroll', wake, { passive: true });
+    swapRef.current.wake = wake;
+
+    if (has3d) {
+      import('../../scene3d/stage').then(({ createStage }) => {
+        if (isGone) return;
+        scene = createStage({ canvas, months: DEMO_MONTHS, isLight: window.innerWidth < NARROW });
+        fit();
+        setIsReady(true);
+      }).catch(() => {}); // l'image fixe reste en place
+    }
     wake();
 
     return () => {
-      isVisible = false;
+      isGone = true;
       cancelAnimationFrame(frame);
-      visibility.disconnect();
+      window.removeEventListener('scroll', wake);
       resize.disconnect();
+      visibility.disconnect();
+      scene?.dispose();
     };
-  }, []);
+  }, [filmRef, stageRef, canvasRef, labelRefs, kilometresRef, kilosRef, swapRef, isCalm, onStep]);
 
-  const isHero = step === 0;
-  const isRoad = step >= 1 && step <= 3;
-  const night = nightSteps(mode, calculateEmissions(TRIP_KM, mode));
-  const isModeStep = step === 3;
+  return isReady;
+};
+
+const JourneyStory = () => {
+  const isCalm = useReducedMotion();
+  const filmRef = useRef(null);
+  const stageRef = useRef(null);
+  const canvasRef = useRef(null);
+  const labelRefs = useRef([]);
+  const kilometresRef = useRef(null);
+  const kilosRef = useRef(null);
+  const swapRef = useRef({ mode: 'DRIVING', previousMode: 'DRIVING', progress: 1 });
+  const [mode, setMode] = useState('DRIVING');
+  const [place, setPlace] = useState({ step: 0, night: false });
+
+  const [onStep] = useState(() => (step, night) => setPlace((previous) => (
+    previous.step === step && previous.night === night ? previous : { step, night }
+  )));
+  const isReady = useStory({ filmRef, stageRef, canvasRef, labelRefs, kilometresRef, kilosRef, swapRef, isCalm, onStep });
+
+  const changeMode = (next) => {
+    Object.assign(swapRef.current, { mode: next, previousMode: mode, progress: 0 });
+    swapRef.current.wake?.();
+    setMode(next);
+  };
+
+  const { id } = STEPS[place.step];
+  const isHero = place.step === 0;
+  const isRoad = ['trace', 'modes', 'carte'].includes(id);
 
   return (
-    <section ref={sectionRef} aria-label="Du trajet au bilan" className="relative h-[680vh] bg-prune-950">
-      <p className="sr-only">
-        Animation au défilement : un trajet de Nice à Lyon laisse une trace, dont la longueur est la distance et la hauteur
-        le CO₂ par kilomètre. La trace se plie ensuite et rejoint le bilan du mois.
-      </p>
-      <div className="sticky top-0 h-screen overflow-hidden bg-peche-400 [height:100svh]">
-        <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden="true" />
+    <section ref={filmRef} aria-label="Du trajet au bilan" className="relative h-[600vh] bg-prune-950">
+      <div
+        ref={stageRef}
+        className={`sticky top-0 h-screen overflow-hidden bg-argile transition-colors duration-500 [height:100svh] ${place.night ? 'sur-prune text-white' : ''}`}
+      >
+        <picture>
+          <source media={`(max-width: ${NARROW - 1}px)`} srcSet={stillImageMobile} />
+          <img src={stillImage} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        </picture>
+        <canvas
+          ref={canvasRef}
+          className={`absolute inset-0 h-full w-full transition-opacity duration-500 ${isReady ? '' : 'opacity-0'}`}
+          aria-hidden="true"
+        />
+        <div aria-hidden="true">
+          {[...STOPS, ...DEMO_MONTHS].map((_, index) => (
+            <span
+              key={index}
+              ref={(element) => { labelRefs.current[index] = element; }}
+              className={`pointer-events-none absolute left-0 top-0 whitespace-nowrap font-display text-sm font-semibold opacity-0 transition-opacity duration-300 ${
+                index < STOPS.length ? 'rounded-full bg-white px-3 py-1 text-prune-900' : 'text-white'
+              }`}
+            />
+          ))}
+        </div>
 
-        <div className="pointer-events-none relative mx-auto h-full max-w-7xl px-5 sm:px-8">
-          <div
-            className={`absolute left-5 right-5 top-24 max-w-xl transition duration-500 sm:left-8 lg:top-[17vh] ${
-              isHero ? 'pointer-events-auto' : 'invisible -translate-y-6 opacity-0'
-            }`}
+        <div className="pointer-events-none absolute inset-0 mx-auto max-w-7xl px-5 sm:px-10">
+          <div className={`absolute left-5 right-5 top-28 transition duration-500 sm:left-10 sm:top-[20vh] sm:max-w-xl ${
+            isHero ? 'pointer-events-auto' : 'invisible -translate-y-4 opacity-0'
+          }`}
           >
-            <HeroText />
+            <h1 className="titre text-[2.75rem] sm:text-7xl">Chaque trajet laisse une trace.</h1>
+            <Link to="/inscription" className={buttonClass('default', 'mt-8 px-8')}>Commencer</Link>
           </div>
 
-          <div
-            className={`sur-prune absolute bottom-5 left-5 right-5 rounded-2xl bg-prune-900 p-5 text-peche-200 transition duration-500 sm:bottom-10 sm:left-auto sm:right-8 sm:w-[25rem] sm:p-6 ${
-              isRoad ? 'pointer-events-auto' : 'invisible translate-y-6 opacity-0'
-            }`}
-          >
-            <ol className="grid">
-              {ROAD_STEPS.map(({ id, title, text }, index) => (
+          <div className="absolute left-5 right-5 top-28 sm:left-10 sm:top-[20vh] sm:max-w-lg">
+            <ul className="grid">
+              {STEPS.slice(1).map((step, index) => (
                 <li
-                  key={id}
-                  className={`col-start-1 row-start-1 transition duration-300 ${step === index + 1 ? '' : 'opacity-0'}`}
+                  key={step.id}
+                  className={`col-start-1 row-start-1 transition duration-500 ${place.step === index + 1 ? '' : 'translate-y-4 opacity-0'}`}
                 >
-                  <h2 className="titre text-xl sm:text-2xl">{title}</h2>
-                  <p className="mt-2 leading-snug">{text}</p>
+                  <h2 className="titre text-[2rem] sm:text-5xl">{LINES[step.id]}</h2>
                 </li>
               ))}
-            </ol>
-            <div className="mt-4 flex items-baseline justify-between gap-4 border-t border-white/15 pt-3" aria-hidden="true">
-              <span ref={kilometresRef} className="chiffre whitespace-nowrap text-lg">0 km</span>
-              <span className="chiffre whitespace-nowrap text-2xl text-trace-300 sm:text-3xl"><span ref={kilosRef}>0 kg</span></span>
-            </div>
-            <div className={`mt-4 rounded-xl ${isModeStep ? 'ring-2 ring-citron-400' : ''}`}>
-              <ModeSwitch mode={mode} onChange={changeMode} />
-            </div>
+            </ul>
+            <p className={`mt-6 transition duration-500 ${isRoad ? '' : 'translate-y-4 opacity-0'}`} aria-hidden="true">
+              <span className="chiffre block whitespace-nowrap text-5xl sm:text-7xl"><span ref={kilosRef}>0</span> kg</span>
+              <span ref={kilometresRef} className="mt-1 block text-lg">0 km</span>
+            </p>
           </div>
 
-          <ol className="absolute left-5 right-5 top-24 grid max-w-md text-peche-200 sm:left-8 lg:top-[20vh]">
-            {night.map(({ id, title, text }, index) => (
-              <li
-                key={id}
-                className={`col-start-1 row-start-1 transition duration-500 ${
-                  step === index + 4 ? '' : 'translate-y-4 opacity-0'
-                }`}
-              >
-                <h2 className="titre text-3xl sm:text-5xl">{title}</h2>
-                <p className="mt-4 text-lg leading-snug">{text}</p>
-              </li>
-            ))}
-          </ol>
+          <ArrowDown
+            className={`absolute bottom-8 left-1/2 h-6 w-6 -translate-x-1/2 transition-opacity motion-safe:animate-bounce ${isHero ? '' : 'opacity-0'}`}
+            aria-hidden="true"
+          />
+
+          <ModePicker
+            name="scene-mode"
+            legend="Véhicule de l'animation"
+            value={mode}
+            onChange={changeMode}
+            modes={SCENE_MODES}
+            className={`absolute inset-x-5 bottom-6 transition duration-500 sm:inset-x-auto sm:bottom-10 sm:right-10 sm:w-80 ${
+              isRoad ? 'pointer-events-auto' : 'invisible translate-y-4 opacity-0'
+            }`}
+          />
+          <p className={`absolute bottom-6 left-5 text-sm transition-opacity sm:left-10 ${id === 'mois' ? '' : 'opacity-0'}`}>Trajets d'exemple</p>
         </div>
       </div>
     </section>
   );
 };
-
-const JourneyStory = () => (useReducedMotion() ? <CalmStory /> : <MovingStory />);
 
 export default JourneyStory;

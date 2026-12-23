@@ -1,23 +1,17 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { drawJourney } from '../scene/journey';
-import SceneStill from '../scene/SceneStill';
+import Brand from '../components/Brand';
 import { buttonClass } from '../components/ui/Button';
 
-// Le bout du ruban : la route s'arrête là.
-const drawEnd = (ctx, size, font) => drawJourney(ctx, size, {
-  travel: 1, mode: 'BICYCLING', font, anchorY: size.width < 760 ? 0.72 : 0.6,
-});
-
 const NotFound = () => (
-  <main className="sur-prune relative min-h-screen overflow-hidden bg-prune-950 text-peche-200">
-    <SceneStill draw={drawEnd} className="absolute inset-0 h-full w-full" />
-    <div className="relative mx-auto max-w-7xl px-5 pt-24 sm:px-8 sm:pt-36">
-      <h1 className="titre max-w-md text-4xl sm:text-6xl">Page introuvable</h1>
-      <p className="mt-5 max-w-sm text-lg">La route s'arrête ici : cette adresse n'existe pas ou n'existe plus.</p>
-      <Link to="/" className={buttonClass('accent', 'mt-8 px-6 py-3')}>Retour à l'accueil</Link>
-    </div>
-  </main>
+  <div className="flex min-h-screen flex-col bg-argile px-5 py-4 sm:px-10 sm:py-7">
+    <header><Brand /></header>
+    <main className="flex flex-1 flex-col items-center justify-center pb-24 text-center">
+      <h1 className="titre text-5xl sm:text-7xl">Page introuvable</h1>
+      <p className="mt-5 text-lg text-prune-500">La route s'arrête ici.</p>
+      <Link to="/" className={buttonClass('default', 'mt-8')}>Retour à l'accueil</Link>
+    </main>
+  </div>
 );
 
 export default NotFound;
