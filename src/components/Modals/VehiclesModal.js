@@ -66,7 +66,7 @@ export const VehiclesModal = ({ isOpen, onClose, vehicles, onAdd, onRemove }) =>
 
   return (
     <Dialog open={isOpen} onClose={handleClose} labelledBy={TITLE_ID} className="max-w-2xl">
-      <DialogContent className="max-h-[80vh] overflow-y-auto px-1">
+      <DialogContent className="max-h-[72vh] overflow-y-auto px-1">
         <DialogHeader>
           <DialogTitle id={TITLE_ID}>Mes véhicules</DialogTitle>
           <DialogDescription>Ajoutez les véhicules que vous utilisez, ou retirez ceux que vous n'avez plus.</DialogDescription>
@@ -80,17 +80,17 @@ export const VehiclesModal = ({ isOpen, onClose, vehicles, onAdd, onRemove }) =>
         )}
 
         {vehicles.length === 0 ? (
-          <p className="py-4 text-sm text-gray-500">Aucun véhicule pour le moment.</p>
+          <p className="py-4 text-sm text-prune-500">Aucun véhicule pour le moment.</p>
         ) : (
           <ul className="space-y-2">
             {vehicles.map((vehicle) => {
               const name = `${vehicle.brand} ${vehicle.model}`;
               return (
-                <li key={vehicle.id} className="flex flex-wrap items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                  <Car className="w-5 h-5 text-gray-600" />
+                <li key={vehicle.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-prune-50 p-3 pl-4">
+                  <Car className="w-5 h-5 text-prune-600" />
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium break-words">{name}</p>
-                    <p className="text-sm text-gray-500">
+                    <p className="font-semibold break-words">{name}</p>
+                    <p className="text-sm text-prune-500">
                       {[vehicle.year, vehicle.licensePlate].filter(Boolean).join(' · ')}
                     </p>
                   </div>
@@ -101,19 +101,19 @@ export const VehiclesModal = ({ isOpen, onClose, vehicles, onAdd, onRemove }) =>
           </ul>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-6 border-t pt-4">
-          <h4 className="mb-4 font-medium">Ajouter un véhicule</h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <form onSubmit={handleSubmit} className="mt-6 border-t border-prune-100 pt-5">
+          <h4 className="titre mb-4 text-lg">Ajouter un véhicule</h4>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
-              <label htmlFor="vehicle-brand" className="block text-sm font-medium mb-1">Marque</label>
+              <label htmlFor="vehicle-brand" className="mb-1.5 block font-semibold">Marque</label>
               <Input id="vehicle-brand" name="brand" value={form.brand} onChange={handleChange} pattern=".*\S.*" required />
             </div>
             <div>
-              <label htmlFor="vehicle-model" className="block text-sm font-medium mb-1">Modèle</label>
+              <label htmlFor="vehicle-model" className="mb-1.5 block font-semibold">Modèle</label>
               <Input id="vehicle-model" name="model" value={form.model} onChange={handleChange} pattern=".*\S.*" required />
             </div>
             <div>
-              <label htmlFor="vehicle-year" className="block text-sm font-medium mb-1">Année</label>
+              <label htmlFor="vehicle-year" className="mb-1.5 block font-semibold">Année</label>
               <Input
                 id="vehicle-year"
                 name="year"
@@ -126,7 +126,7 @@ export const VehiclesModal = ({ isOpen, onClose, vehicles, onAdd, onRemove }) =>
               />
             </div>
             <div>
-              <label htmlFor="vehicle-plate" className="block text-sm font-medium mb-1">Immatriculation (facultatif)</label>
+              <label htmlFor="vehicle-plate" className="mb-1.5 block font-semibold">Immatriculation (facultatif)</label>
               <Input id="vehicle-plate" name="licensePlate" value={form.licensePlate} onChange={handleChange} />
             </div>
           </div>

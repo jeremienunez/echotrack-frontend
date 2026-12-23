@@ -4,23 +4,51 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Vert d'EchoTrack. Texte blanc lisible à partir de 700.
-        brand: {
-          50: '#f0f8f3',
-          100: '#dcefe3',
-          200: '#b9dfc8',
-          300: '#8ac9a5',
-          400: '#54ad7c',
-          500: '#249b5b',
-          600: '#218a51',
-          700: '#1e7a47',
-          800: '#1a5c38',
-          900: '#14412a',
-          950: '#0b271a',
+        // Prune : texte, fonds et neutres. Texte lisible sur blanc à partir de 500.
+        prune: {
+          50: '#f6f2f5',
+          100: '#ebe3e9',
+          200: '#d6c7d2',
+          300: '#b59db0',
+          400: '#8d7087',
+          500: '#6f5069',
+          600: '#5a3a55',
+          700: '#4d2b4b',
+          800: '#3f2340',
+          900: '#2a1628',
+          950: '#1b0e1a',
+        },
+        // Trace : réservée au CO₂. En texte sur blanc, prendre 700.
+        trace: {
+          100: '#ffe3dc',
+          300: '#ff8a73',
+          500: '#ff4a2b',
+          700: '#b92a10',
+        },
+        // Citron : actions et sélection, toujours avec du texte prune.
+        citron: {
+          200: '#fcf0ad',
+          400: '#f7dc4a',
+          500: '#ecc92b',
+        },
+        peche: {
+          100: '#fff5ec',
+          200: '#ffe6cf',
+          300: '#ffcfae',
+          400: '#ffb99b',
+        },
+        // Pin : trajets sans émission et baisses.
+        pin: {
+          100: '#dcece4',
+          300: '#8fc3a8',
+          600: '#2f6d50',
+          700: '#245740',
         },
       },
       fontFamily: {
-        sans: ['"Figtree Variable"', 'system-ui', 'sans-serif'],
+        // Figtree ne sert qu'aux signes absents des deux autres polices : ₂ et →.
+        sans: ['"Instrument Sans Variable"', '"Figtree Variable"', 'system-ui', 'sans-serif'],
+        display: ['"Anybody Variable"', '"Figtree Variable"', 'system-ui', 'sans-serif'],
       },
       screens: {
         sm: '640px',

@@ -1,18 +1,57 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { cn } from './utils';
 import { useEscapeKey } from '../../utils/useEscapeKey';
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), iframe';
+
+// Garde le focus dans la fenêtre ouverte, puis le rend à l'élément qui l'avait ouverte.
+const useFocusInside = (open, panelRef) => {
+  useEffect(() => {
+    if (!open) return undefined;
+    const opener = document.activeElement;
+    const panel = panelRef.current;
+    panel.focus();
+
+    const keepInside = (event) => {
+      if (event.key !== 'Tab') return;
+      const items = [...panel.querySelectorAll(FOCUSABLE)];
+      const [first, last] = [items[0], items.at(-1)];
+      const isLeaving = event.shiftKey
+        ? document.activeElement === first || document.activeElement === panel
+        : document.activeElement === last;
+      if (!isLeaving) return;
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus();
+    };
+    panel.addEventListener('keydown', keepInside);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      panel.removeEventListener('keydown', keepInside);
+      document.body.style.overflow = '';
+      opener?.focus?.();
+    };
+  }, [open, panelRef]);
+};
+
+// Sur téléphone, la fenêtre est posée en bas de l'écran, à portée du pouce.
 export const Dialog = ({ children, open, onClose, labelledBy, className }) => {
+  const panelRef = useRef(null);
   useEscapeKey(open, onClose);
+  useFocusInside(open, panelRef);
 
   if (!open) return null;
-  
+
   return (
     <div className="fixed inset-0 z-[1100]">
-      <div className="fixed inset-0 bg-gray-950/50" role="presentation" onClick={onClose} />
-      <div className="fixed inset-0 flex items-center justify-center p-4">
+      <div className="fixed inset-0 bg-prune-950/70" role="presentation" onClick={onClose} />
+      <div className="pointer-events-none fixed inset-0 flex items-end justify-center sm:items-center sm:p-4">
         <div
-          className={cn("relative w-full rounded-2xl bg-white p-5 shadow-xl sm:p-6", className ?? "max-w-md")}
+          ref={panelRef}
+          tabIndex={-1}
+          className={cn(
+            'arrive pointer-events-auto relative w-full rounded-t-3xl bg-white p-5 focus:outline-none sm:rounded-3xl sm:p-7',
+            className ?? 'max-w-md'
+          )}
           role="dialog"
           aria-modal="true"
           aria-labelledby={labelledBy}
@@ -23,32 +62,33 @@ export const Dialog = ({ children, open, onClose, labelledBy, className }) => {
     </div>
   );
 };
+
 export const DialogFooter = ({ children, className }) => (
-  <div className={cn("mt-6 flex justify-end gap-3", className)}>
+  <div className={cn('mt-6 flex justify-end gap-3', className)}>
     {children}
   </div>
 );
+
 export const DialogContent = ({ children, className }) => (
-  <div className={cn("mt-4", className)}>
+  <div className={className}>
     {children}
   </div>
 );
 
 export const DialogHeader = ({ children, className }) => (
-  <div className={cn("mb-4", className)}>
+  <div className={cn('mb-5', className)}>
     {children}
   </div>
 );
 
 export const DialogTitle = ({ children, className, id }) => (
-  <h3 id={id} className={cn("text-xl font-bold tracking-tight text-gray-900", className)}>
+  <h3 id={id} className={cn('titre text-2xl', className)}>
     {children}
   </h3>
 );
 
 export const DialogDescription = ({ children, className }) => (
-  <p className={cn("text-sm text-gray-500 mt-2", className)}>
+  <p className={cn('mt-2 text-prune-500', className)}>
     {children}
   </p>
-
 );

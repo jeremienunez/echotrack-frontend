@@ -49,7 +49,9 @@ test('affiche les données de l\'utilisateur connecté', async () => {
   expect(statistic('Mes véhicules')).toHaveTextContent('2');
   expect(statistic('Trajets ce mois')).toHaveTextContent('2');
   expect(statistic('Émissions totales')).toHaveTextContent('5,55 kg');
-  expect(statistic('Évolution sur un mois')).toHaveTextContent('N/A');
+  expect(statistic('Kilomètres ce mois')).toHaveTextContent('40 km');
+  // Rien le mois précédent : aucune évolution n'est affichée.
+  expect(screen.queryByText(/par rapport à/)).not.toBeInTheDocument();
   expect(calls[0].authorization).toMatch(/^Bearer /);
 
   await userEvent.click(screen.getByRole('button', { name: 'Mon compte' }));
@@ -68,7 +70,7 @@ test('compare le mois en cours au précédent, avec le bon signe', async () => {
   renderApp('/dashboard-utilisateur');
 
   await screen.findByText('Antibes → Biot');
-  expect(statistic('Évolution sur un mois')).toHaveTextContent('-50 %');
+  expect(screen.getByText(/par rapport à/)).toHaveTextContent('-50 %');
   const chart = within(screen.getByRole('table', { name: /par mois/i }));
   expect(chart.getAllByRole('cell').slice(-2).map(({ textContent }) => textContent)).toEqual(['11,1', '5,55']);
 });
@@ -118,9 +120,9 @@ test('enregistre un trajet au format de l\'API et l\'affiche', async () => {
 
   await fillTrip();
   expect(screen.getByText('3,7 kg CO₂')).toBeInTheDocument();
-  await userEvent.selectOptions(screen.getByLabelText('Mode de transport'), 'WALKING');
+  await userEvent.click(screen.getByRole('radio', { name: 'À pied' }));
   expect(screen.getByText('0 kg CO₂')).toBeInTheDocument();
-  await userEvent.selectOptions(screen.getByLabelText('Mode de transport'), 'DRIVING');
+  await userEvent.click(screen.getByRole('radio', { name: 'En voiture' }));
   await userEvent.click(screen.getByRole('button', { name: 'Ajouter le trajet' }));
 
   expect(await screen.findByText('Nice → Monaco')).toBeInTheDocument();
@@ -136,6 +138,69 @@ test('enregistre un trajet au format de l\'API et l\'affiche', async () => {
     endLocation: 'Monaco',
     locationPoints: [],
   });
+});
+
+test('une phrase préremplit le trajet, à vérifier avant de l\'enregistrer', async () => {
+  const calls = installFakeApi({
+    'GET /users/profile': reply(200, createProfile({ journeys: [] })),
+    'POST /journeys': ({ body }) => reply(201, { id: 'j9', ...body }),
+  });
+  logInAs();
+  renderApp('/dashboard-utilisateur');
+  await screen.findByText(/aucun trajet pour le moment/i);
+
+  await userEvent.type(
+    screen.getByLabelText('Écrivez votre trajet en une phrase'),
+    'Nice Lyon 470 km en train le 4 mars 2026 à 8h, 4h30{Enter}'
+  );
+  expect(calls).toHaveLength(1);
+  expect(screen.getByLabelText('Départ')).toHaveValue('Nice');
+  expect(screen.getByLabelText('Date et heure de départ')).toHaveValue('2026-03-04T08:00');
+  expect(screen.getByRole('radio', { name: 'Train' })).toBeChecked();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Ajouter le trajet' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(calls.at(-1).body).toMatchObject({
+    startLocation: 'Nice', endLocation: 'Lyon', distance: 470, duration: 270, emissionsCo2: 41.83,
+  });
+});
+
+test('choisir un mois montre ses trajets, « Et si ? » les rejoue', async () => {
+  const now = new Date();
+  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 5, 9).toISOString();
+  const profile = createProfile();
+  profile.journeys.push({ ...profile.journeys[0], id: 'j3', startTime: lastMonth, distance: 200, emissionsCo2: 37, endLocation: 'Marseille' });
+  installFakeApi({ 'GET /users/profile': reply(200, profile) });
+  logInAs();
+  renderApp('/dashboard-utilisateur');
+  await screen.findByText('Antibes → Biot');
+
+  await userEvent.click(screen.getByRole('button', { name: /: 37 kg de CO₂$/ }));
+  expect(screen.getByText('Nice → Marseille')).toBeInTheDocument();
+  expect(screen.queryByText('Antibes → Biot')).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole('button', { name: 'En train' }));
+  expect(screen.getByText(/19,2 kg de moins/)).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Tous les mois' }));
+  expect(screen.getByText('Antibes → Biot')).toBeInTheDocument();
+});
+
+test('la fenêtre d\'ajout garde le focus et le rend en se fermant', async () => {
+  installFakeApi({ 'GET /users/profile': reply(200, createProfile()) });
+  logInAs();
+  renderApp('/dashboard-utilisateur');
+  await screen.findByText('Nice → Cannes');
+  const opener = screen.getByRole('button', { name: 'Ajouter un trajet' });
+
+  await userEvent.click(opener);
+  await userEvent.tab({ shift: true });
+  expect(screen.getByRole('button', { name: 'Ajouter le trajet' })).toHaveFocus();
+  await userEvent.tab();
+  expect(screen.getByLabelText('Départ')).toHaveFocus();
+
+  await userEvent.keyboard('{Escape}');
+  expect(opener).toHaveFocus();
 });
 
 test('garde la saisie et explique quand l\'enregistrement échoue', async () => {

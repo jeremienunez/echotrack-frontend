@@ -25,27 +25,27 @@ const AccountMenu = ({ user, onLogout }) => {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 rounded-full p-1 pr-2 hover:bg-gray-100"
+        className="flex items-center gap-2 rounded-full p-1 pr-2 hover:bg-prune-100"
         aria-label="Mon compte"
         aria-expanded={isOpen}
       >
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800">
+        <span className="grid h-9 w-9 place-items-center rounded-full bg-citron-400 text-xs font-bold text-prune-900">
           {getInitials(user)}
         </span>
-        <ChevronDown className="h-4 w-4 text-gray-500" aria-hidden="true" />
+        <ChevronDown className="h-4 w-4 text-prune-500" aria-hidden="true" />
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-64 rounded-xl border border-gray-200 bg-white shadow-lg">
-          <div className="border-b border-gray-100 px-4 py-3">
+        <div className="absolute right-0 mt-2 w-64 rounded-xl border border-prune-200 bg-white shadow-lg">
+          <div className="border-b border-prune-100 px-4 py-3">
             <p className="break-words text-sm font-semibold">{getDisplayName(user)}</p>
-            <p className="break-words text-sm text-gray-500">{user?.email}</p>
+            <p className="break-words text-sm text-prune-500">{user?.email}</p>
           </div>
           <div className="p-1">
             <button
               type="button"
               onClick={onLogout}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+              className="flex w-full items-center gap-2 min-h-11 rounded-lg px-3 py-2 text-sm font-medium text-trace-700 hover:bg-trace-100"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               Se déconnecter

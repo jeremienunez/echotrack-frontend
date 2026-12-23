@@ -2,9 +2,9 @@ import React from 'react';
 import { cn } from './utils';
 
 export const fieldClass = cn(
-  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base sm:text-sm',
-  'placeholder:text-gray-400',
-  'focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200'
+  'min-h-12 w-full rounded-xl border-2 border-prune-200 bg-white px-3 py-2 text-base text-prune-900',
+  'placeholder:text-prune-400',
+  'focus:border-prune-900 focus:outline-none focus:ring-4 focus:ring-citron-400'
 );
 
 export const Input = React.forwardRef(({ className, ...props }, ref) => (

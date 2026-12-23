@@ -3,23 +3,24 @@ import AccountMenu from './AccountMenu';
 import Brand from './Brand';
 import OptionalChatbot from './OptionalChatbot';
 
-// Cadre commun aux deux tableaux de bord : barre du haut, titre, actions, contenu.
-const DashboardLayout = ({ user, onLogout, title, description, actions, isBusy, children }) => (
-  <div className="min-h-screen bg-gray-50">
-    <header className="sticky top-0 z-40 border-b border-gray-200 bg-white">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+// Cadre commun aux deux tableaux de bord : barre du haut, bandeau (titre, chiffre principal, actions, illustration), contenu.
+const DashboardLayout = ({ user, onLogout, title, summary, actions, illustration, isBusy, children }) => (
+  <div className="min-h-screen bg-prune-50">
+    <header className="sticky top-0 z-40 bg-white">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-8">
         <Brand />
         <AccountMenu user={user} onLogout={onLogout} />
       </div>
     </header>
 
-    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10" aria-busy={isBusy}>
-      <div className="mb-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-        <div className="min-w-0">
-          <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
-          <p className="mt-1 text-gray-600">{description}</p>
+    <main className="mx-auto max-w-7xl px-4 pb-12 pt-4 sm:px-8 sm:pt-6" aria-busy={isBusy}>
+      <div className="sur-prune relative mb-5 overflow-hidden rounded-3xl bg-prune-900 text-peche-200 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <div className="relative z-10 p-6 sm:p-9">
+          <h1 className="break-words text-xl font-semibold">{title}</h1>
+          <div className="mt-6 min-h-[8.5rem]">{summary}</div>
+          {actions && <div className="mt-6 flex flex-col gap-3 sm:flex-row">{actions}</div>}
         </div>
-        {actions && <div className="flex flex-col-reverse gap-3 sm:flex-row">{actions}</div>}
+        {illustration}
       </div>
       {children}
     </main>

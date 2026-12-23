@@ -24,14 +24,14 @@ export const TripOverviewModal = ({ isOpen, onClose, trips, onDeleteTrip }) => (
       </DialogHeader>
 
       {trips.length === 0 ? (
-        <p className="py-8 text-center text-sm text-gray-500">Aucun trajet enregistré.</p>
+        <p className="py-8 text-center text-sm text-prune-500">Aucun trajet enregistré.</p>
       ) : (
-        <ul className="divide-y divide-gray-100">
+        <ul className="divide-y divide-prune-100">
           {sortByMostRecent(trips).map((trip) => (
             <li key={trip.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
               <div className="min-w-0 flex-1">
                 <p className="break-words font-medium">{trip.startLocation} – {trip.endLocation}</p>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-prune-500">
                   {formatDate(trip.startTime)} · {formatNumber(trip.distance)} km · {formatDuration(trip.duration)}
                 </p>
               </div>

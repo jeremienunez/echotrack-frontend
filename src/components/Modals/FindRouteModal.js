@@ -1,11 +1,12 @@
 // src/components/Modals/FindRouteModal.js
 
 import React, { useState } from 'react';
-import { ExternalLink, Leaf } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
+import TripEstimate from '../TripEstimate';
 import { fieldClass, Input } from '../ui/input';
 import { Button } from '../ui/Button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../ui/dialog';
-import { calculateEmissions, formatNumber, TRAVEL_MODES } from '../../utils/journeys';
+import { calculateEmissions, TRAVEL_MODES } from '../../utils/journeys';
 import { getDirectionsLink, getEmbedMapUrl } from '../../utils/googleMaps';
 
 const EMPTY_FORM = { origin: '', destination: '', distance: '', travelMode: 'DRIVING' };
@@ -31,7 +32,7 @@ export const FindRouteModal = ({ isOpen, onClose }) => {
 
   return (
     <Dialog open={isOpen} onClose={handleClose} labelledBy={TITLE_ID} className="max-w-3xl">
-      <DialogContent className="max-h-[80vh] overflow-y-auto px-1">
+      <DialogContent className="max-h-[72vh] overflow-y-auto px-1">
         <DialogHeader>
           <DialogTitle id={TITLE_ID}>Trouver un itinéraire</DialogTitle>
           <DialogDescription>
@@ -39,9 +40,9 @@ export const FindRouteModal = ({ isOpen, onClose }) => {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
-            <label htmlFor="route-origin" className="block text-sm font-medium mb-1">Départ</label>
+            <label htmlFor="route-origin" className="mb-1.5 block font-semibold">Départ</label>
             <Input
               id="route-origin"
               name="origin"
@@ -51,7 +52,7 @@ export const FindRouteModal = ({ isOpen, onClose }) => {
             />
           </div>
           <div>
-            <label htmlFor="route-destination" className="block text-sm font-medium mb-1">Destination</label>
+            <label htmlFor="route-destination" className="mb-1.5 block font-semibold">Destination</label>
             <Input
               id="route-destination"
               name="destination"
@@ -61,7 +62,7 @@ export const FindRouteModal = ({ isOpen, onClose }) => {
             />
           </div>
           <div>
-            <label htmlFor="route-mode" className="block text-sm font-medium mb-1">Mode de transport</label>
+            <label htmlFor="route-mode" className="mb-1.5 block font-semibold">Mode de transport</label>
             <select
               id="route-mode"
               name="travelMode"
@@ -75,7 +76,7 @@ export const FindRouteModal = ({ isOpen, onClose }) => {
             </select>
           </div>
           <div>
-            <label htmlFor="route-distance" className="block text-sm font-medium mb-1">Distance (km, facultatif)</label>
+            <label htmlFor="route-distance" className="mb-1.5 block font-semibold">Distance (km, facultatif)</label>
             <Input
               id="route-distance"
               name="distance"
@@ -89,15 +90,7 @@ export const FindRouteModal = ({ isOpen, onClose }) => {
         </div>
 
         {distance > 0 && (
-          <div className="mt-6 p-4 bg-gray-50 rounded-lg">
-            <div className="flex items-center gap-2">
-              <Leaf className="w-5 h-5 text-brand-700" />
-              <span className="text-sm font-medium">Émissions estimées</span>
-            </div>
-            <p className="mt-1 text-xl font-bold">
-              {formatNumber(calculateEmissions(distance, form.travelMode))} kg CO₂
-            </p>
-          </div>
+          <TripEstimate distance={distance} emissions={calculateEmissions(distance, form.travelMode)} />
         )}
 
         {mapUrl && (
@@ -116,7 +109,7 @@ export const FindRouteModal = ({ isOpen, onClose }) => {
             href={getDirectionsLink(form)}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-brand-700 hover:underline"
+            className="mt-6 inline-flex items-center gap-2 font-semibold text-prune-900 underline underline-offset-4"
           >
             <ExternalLink className="w-4 h-4" />
             Ouvrir l'itinéraire dans Google Maps

@@ -4,7 +4,7 @@
 
 @layer base {
   body {
-    @apply bg-white font-sans text-gray-900 antialiased;
+    @apply bg-white font-sans text-prune-900 antialiased;
   }
 
   th,
@@ -13,16 +13,108 @@
   }
 
   :focus-visible {
-    @apply outline outline-2 outline-offset-2 outline-brand-600;
+    @apply outline outline-[3px] outline-offset-2 outline-prune-900;
+  }
+
+  .sur-prune :focus-visible {
+    @apply outline-citron-400;
+  }
+}
+
+@layer components {
+  /* Titres et grands chiffres : une lettre large, comme un compteur. */
+  .titre {
+    @apply font-display font-extrabold tracking-tight;
+    font-stretch: 125%;
+    line-height: 1.04;
+    text-wrap: balance;
+  }
+
+  .chiffre {
+    @apply font-display font-extrabold tracking-tight;
+    font-stretch: 118%;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .curseur {
+    @apply h-11 w-full cursor-pointer appearance-none bg-transparent;
+  }
+
+  .curseur::-webkit-slider-runnable-track {
+    @apply h-2 rounded-full bg-current;
+  }
+
+  .curseur::-moz-range-track {
+    @apply h-2 rounded-full bg-current;
+  }
+
+  .curseur::-webkit-slider-thumb {
+    @apply -mt-2.5 h-7 w-7 appearance-none rounded-full border-4 border-white bg-trace-500 shadow-md;
+  }
+
+  .curseur::-moz-range-thumb {
+    @apply h-5 w-5 rounded-full border-4 border-white bg-trace-500 shadow-md;
+  }
+
+  /* Bandeau d'attente, à la place d'une donnée qui n'est pas encore arrivée. */
+  .attente {
+    @apply block rounded-md bg-prune-100;
   }
 }
 
 :root {
   --toastify-font-family: inherit;
+  --toastify-color-success: #2f6d50;
+  --toastify-color-error: #b92a10;
+  --toastify-color-info: #2a1628;
 }
 
+/* État de départ des animations : hors de cette règle, tout est affiché fixe et complet. */
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
+  }
+
+  .pousse {
+    animation: pousse 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.12) both;
+    transform-origin: bottom;
+  }
+
+  .deroule {
+    animation: deroule 0.8s cubic-bezier(0.3, 0, 0.1, 1) both;
+    transform-origin: left;
+  }
+
+  .arrive {
+    animation: arrive 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .attente {
+    animation: attente 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes pousse {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes deroule {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@keyframes attente {
+  50% {
+    opacity: 0.45;
   }
 }

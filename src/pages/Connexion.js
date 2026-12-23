@@ -48,17 +48,18 @@ const Login = () => {
 
   return (
     <AuthLayout
+      light={0.33}
       title="Connexion"
       description="Retrouvez vos trajets et vos émissions."
       footer={(
         <>
           Vous n'avez pas de compte ?{' '}
-          <Link to="/inscription" className="font-semibold text-brand-700 hover:underline">Inscription</Link>
+          <Link to="/inscription" className="font-semibold text-prune-900 underline underline-offset-4">Inscription</Link>
         </>
       )}
     >
       {notice && (
-        <p role="status" className="mb-5 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900">{notice}</p>
+        <p role="status" className="mb-5 rounded-xl bg-citron-200 px-4 py-3">{notice}</p>
       )}
       <Formik initialValues={initialValues} validationSchema={validationSchema} onSubmit={onSubmit}>
         {({ isSubmitting }) => (
@@ -68,14 +69,14 @@ const Login = () => {
               <AuthField label="Mot de passe" name="password" type="password" autoComplete="current-password" />
               <button
                 type="button"
-                className="mt-2 text-sm font-medium text-brand-700 hover:underline"
+                className="mt-1 min-h-11 font-medium text-prune-900 underline underline-offset-4"
                 onClick={() => toast.info('La réinitialisation du mot de passe n\'est pas encore disponible.')}
               >
                 Mot de passe oublié ?
               </button>
             </div>
 
-            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+            {error && <p role="alert" className="font-semibold text-trace-700">{error}</p>}
 
             <Button type="submit" className="w-full" disabled={isSubmitting || loading}>
               {isSubmitting || loading ? 'Connexion en cours...' : 'Continuer'}

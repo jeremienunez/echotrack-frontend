@@ -101,6 +101,8 @@ test('affiche les chiffres de toute l\'entreprise', async () => {
   expect(statistic('Utilisateurs')).toHaveTextContent('11');
   expect(statistic('Trajets')).toHaveTextContent('42');
   expect(statistic('Émissions totales')).toHaveTextContent('204 kg');
+  expect(screen.getByText('0,133 kg par km')).toBeInTheDocument();
+  expect(screen.getByText('de CO₂ en décembre, toute l\'entreprise')).toBeInTheDocument();
 
   const months = within(screen.getByRole('table', { name: /par mois/i })).getAllByRole('row');
   expect(months).toHaveLength(6);
@@ -108,7 +110,7 @@ test('affiche les chiffres de toute l\'entreprise', async () => {
   expect(months[5]).toHaveTextContent('déc.50');
 
   const ranking = screen.getAllByRole('listitem').map(({ textContent }) => textContent);
-  expect(ranking).toEqual(['Karim Benali80 kg12 trajets', 'nora20,5 kg1 trajet']);
+  expect(ranking).toEqual(['Karim Benali80 kg12 trajets, 39 % du total', 'nora20,5 kg1 trajet, 10 % du total']);
 });
 
 test('une API sans la route des chiffres laisse la liste des comptes utilisable', async () => {

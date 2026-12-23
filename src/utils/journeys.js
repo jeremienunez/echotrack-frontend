@@ -51,6 +51,9 @@ export const monthlyChange = (journeys, now = new Date()) => {
 
 export const formatMonth = (date) => date.toLocaleDateString('fr-FR', { month: 'short' });
 
+// « de novembre », mais « d'octobre ».
+export const ofMonth = (name) => (/^[aeiouy]/i.test(name) ? `d'${name}` : `de ${name}`);
+
 export const emissionsByMonth = (journeys, now = new Date(), months = 6) =>
   Array.from({ length: months }, (_, index) => {
     const offset = months - 1 - index;
@@ -58,13 +61,14 @@ export const emissionsByMonth = (journeys, now = new Date(), months = 6) =>
     return {
       month: formatMonth(date),
       emissions: sumEmissions(journeysOfMonth(journeys, now, offset)),
+      journeys: journeysOfMonth(journeys, now, offset),
     };
   });
 
 export const sortByMostRecent = (journeys) =>
   [...journeys].sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
 
-export const formatNumber = (value) => value.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+export const formatNumber = (value, digits = 2) => value.toLocaleString('fr-FR', { maximumFractionDigits: digits });
 
 // Pour un total : au-delà de 100 kg, les décimales n'apprennent rien.
 export const formatTotal = (value) => formatNumber(value >= 100 ? Math.round(value) : value);
@@ -74,3 +78,14 @@ export const formatDuration = (minutes) => {
   const hours = Math.floor(total / 60);
   return hours > 0 ? `${hours} h ${String(total % 60).padStart(2, '0')}` : `${total} min`;
 };
+
+export const totalDistance = (journeys) => round(journeys.reduce((total, { distance }) => total + distance, 0));
+
+// kg de CO₂ par km : la hauteur de la trace. 0 quand la distance manque.
+export const intensityOf = ({ distance, emissionsCo2 }) => (distance > 0 ? emissionsCo2 / distance : 0);
+
+// Les mêmes trajets, faits dans un autre mode. Un trajet déjà plus sobre garde ses émissions.
+export const replayWith = (journeys, travelMode) => journeys.map((journey) => ({
+  ...journey,
+  emissionsCo2: Math.min(journey.emissionsCo2, calculateEmissions(journey.distance, travelMode)),
+}));
